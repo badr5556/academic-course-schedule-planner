@@ -1,0 +1,158 @@
+-- ============================================================================
+-- Academic Course & Schedule Planner (CSAI 203 - Phase 4)
+-- Relational Database Schema (3NF) - 11 Tables
+-- Strictly aligned with PHASE 3 & CSAI 202 SQL DDL Standards
+-- ============================================================================
+
+PRAGMA foreign_keys = ON;
+
+-- Drop tables in reverse dependency order for clean re-initialization
+DROP TABLE IF EXISTS WAITLIST_ENTRIES;
+DROP TABLE IF EXISTS ACADEMIC_RECORDS;
+DROP TABLE IF EXISTS SCHEDULE_SECTIONS;
+DROP TABLE IF EXISTS SCHEDULES;
+DROP TABLE IF EXISTS COURSE_SECTIONS;
+DROP TABLE IF EXISTS COURSE_PREREQUISITES;
+DROP TABLE IF EXISTS COURSES;
+DROP TABLE IF EXISTS SYSTEM_ADMINS;
+DROP TABLE IF EXISTS STUDENTS;
+DROP TABLE IF EXISTS ACADEMIC_ADVISORS;
+DROP TABLE IF EXISTS USERS;
+
+-- 1. USERS Table
+CREATE TABLE USERS (
+    userId   VARCHAR(36)  NOT NULL,
+    name     VARCHAR(100) NOT NULL,
+    email    VARCHAR(120) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role     VARCHAR(20)  NOT NULL CHECK (role IN ('Student', 'AcademicAdvisor', 'SystemAdmin')),
+    PRIMARY KEY (userId),
+    UNIQUE (email)
+);
+
+-- 2. ACADEMIC_ADVISORS Table
+CREATE TABLE ACADEMIC_ADVISORS (
+    advisorId  VARCHAR(20) NOT NULL,
+    userId     VARCHAR(36) NOT NULL,
+    department VARCHAR(50) NOT NULL,
+    PRIMARY KEY (advisorId),
+    UNIQUE (userId),
+    FOREIGN KEY (userId) REFERENCES USERS(userId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 3. STUDENTS Table
+CREATE TABLE STUDENTS (
+    studentId        VARCHAR(20)  NOT NULL,
+    userId           VARCHAR(36)  NOT NULL,
+    advisorId        VARCHAR(20)  NOT NULL,
+    major            VARCHAR(50)  NOT NULL,
+    semester         INT          NOT NULL CHECK (semester BETWEEN 1 AND 8),
+    gpa              DECIMAL(3,2) NOT NULL CHECK (gpa BETWEEN 0.00 AND 4.00),
+    cgpa             DECIMAL(3,2) NOT NULL CHECK (cgpa BETWEEN 0.00 AND 4.00),
+    completedCredits INT          NOT NULL DEFAULT 0 CHECK (completedCredits >= 0),
+    PRIMARY KEY (studentId),
+    UNIQUE (userId),
+    FOREIGN KEY (userId) REFERENCES USERS(userId)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (advisorId) REFERENCES ACADEMIC_ADVISORS(advisorId)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- 4. SYSTEM_ADMINS Table
+CREATE TABLE SYSTEM_ADMINS (
+    adminId VARCHAR(20) NOT NULL,
+    userId  VARCHAR(36) NOT NULL,
+    PRIMARY KEY (adminId),
+    UNIQUE (userId),
+    FOREIGN KEY (userId) REFERENCES USERS(userId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 5. COURSES Table
+CREATE TABLE COURSES (
+    courseCode VARCHAR(15)  NOT NULL,
+    courseName VARCHAR(100) NOT NULL,
+    credits    INT          NOT NULL CHECK (credits BETWEEN 1 AND 6),
+    PRIMARY KEY (courseCode)
+);
+
+-- 6. COURSE_PREREQUISITES Table
+CREATE TABLE COURSE_PREREQUISITES (
+    prereqId           VARCHAR(36) NOT NULL,
+    courseCode         VARCHAR(15) NOT NULL,
+    requiredCourseCode VARCHAR(15) NOT NULL,
+    relationType       VARCHAR(15) NOT NULL CHECK (relationType IN ('Prerequisite', 'Corequisite')),
+    PRIMARY KEY (prereqId),
+    FOREIGN KEY (courseCode) REFERENCES COURSES(courseCode)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (requiredCourseCode) REFERENCES COURSES(courseCode)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 7. COURSE_SECTIONS Table
+CREATE TABLE COURSE_SECTIONS (
+    sectionId     VARCHAR(20)  NOT NULL,
+    courseCode    VARCHAR(15)  NOT NULL,
+    days          VARCHAR(20)  NOT NULL,
+    timeSlot      VARCHAR(30)  NOT NULL,
+    room          VARCHAR(20)  NOT NULL,
+    instructor    VARCHAR(100) NOT NULL,
+    capacity      INT          NOT NULL CHECK (capacity > 0),
+    enrolledCount INT          NOT NULL DEFAULT 0 CHECK (enrolledCount >= 0 AND enrolledCount <= capacity),
+    PRIMARY KEY (sectionId),
+    FOREIGN KEY (courseCode) REFERENCES COURSES(courseCode)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 8. SCHEDULES Table
+CREATE TABLE SCHEDULES (
+    scheduleId     VARCHAR(36) NOT NULL,
+    studentId      VARCHAR(20) NOT NULL,
+    semester       VARCHAR(20) NOT NULL,
+    status         VARCHAR(20) NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Pending', 'Approved', 'Rejected', 'Completed')),
+    advisorComment TEXT,
+    PRIMARY KEY (scheduleId),
+    FOREIGN KEY (studentId) REFERENCES STUDENTS(studentId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 9. SCHEDULE_SECTIONS Table (Junction Table for M:N)
+CREATE TABLE SCHEDULE_SECTIONS (
+    scheduleId VARCHAR(36) NOT NULL,
+    sectionId  VARCHAR(20) NOT NULL,
+    PRIMARY KEY (scheduleId, sectionId),
+    FOREIGN KEY (scheduleId) REFERENCES SCHEDULES(scheduleId)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (sectionId) REFERENCES COURSE_SECTIONS(sectionId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 10. ACADEMIC_RECORDS Table
+CREATE TABLE ACADEMIC_RECORDS (
+    recordId   VARCHAR(36) NOT NULL,
+    studentId  VARCHAR(20) NOT NULL,
+    courseCode VARCHAR(15) NOT NULL,
+    grade      VARCHAR(5)  NOT NULL,
+    semester   VARCHAR(20) NOT NULL,
+    PRIMARY KEY (recordId),
+    FOREIGN KEY (studentId) REFERENCES STUDENTS(studentId)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (courseCode) REFERENCES COURSES(courseCode)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- 11. WAITLIST_ENTRIES Table
+CREATE TABLE WAITLIST_ENTRIES (
+    entryId       VARCHAR(36) NOT NULL,
+    studentId     VARCHAR(20) NOT NULL,
+    sectionId     VARCHAR(20) NOT NULL,
+    priorityScore FLOAT       NOT NULL,
+    timestamp     DATETIME    NOT NULL,
+    status        VARCHAR(20) NOT NULL DEFAULT 'Waiting' CHECK (status IN ('Waiting', 'Offered', 'Claimed', 'Expired')),
+    PRIMARY KEY (entryId),
+    FOREIGN KEY (studentId) REFERENCES STUDENTS(studentId)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (sectionId) REFERENCES COURSE_SECTIONS(sectionId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
