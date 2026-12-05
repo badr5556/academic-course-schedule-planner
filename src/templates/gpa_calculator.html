@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}GPA Calculator &amp; Degree Audit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>GPA Calculator &amp; Degree Audit</h1>
+    <p class="subtitle">
+        Student: <strong>{{ data.student.name }}</strong> ({{ data.student.studentId }}) &bull;
+        Major: <strong>{{ data.student.major }}</strong> &bull;
+        Semester: <strong>{{ data.student.semester }}</strong>
+    </p>
+</div>
+
+<!-- Summary KPI Cards -->
+<div class="grid-3">
+    <div class="metric-card">
+        <div class="metric-label">Current CGPA</div>
+        <div class="metric-value" id="current-cgpa">{{ "%.2f"|format(data.current_cgpa) }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Completed Credits</div>
+        <div class="metric-value" id="completed-credits">{{ data.completed_credits }}</div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-label">Degree Progress</div>
+        <div class="metric-value">{{ data.audit.progress_percent }}%</div>
+    </div>
+</div>
+
+<!-- FR-07: Degree Audit -->
+<section class="card">
+    <h2>Degree Audit &mdash; {{ data.audit.major }}</h2>
+    <p class="muted">
+        Completed Track Credits:
+        <strong>{{ data.audit.completed_track_credits }} / {{ data.audit.required_total_credits }}</strong>
+    </p>
+<div class="progress-bar">
+     <div class="progress-fill" id="degree-progress-fill" data-progress="{{ data.audit.progress_percent }}">
+        {{ data.audit.progress_percent }}%
+    </div>
+</div>
+
+    <div class="grid-2">
+        <div>
+            <h3>Completed Required Courses ({{ data.audit.completed_courses|length }})</h3>
+            <div class="tags">
+                {% for c in data.audit.completed_courses %}
+                    <span class="tag tag-success" title="{{ c.courseName }}">{{ c.courseCode }}</span>
+                {% else %}
+                    <span class="muted">No completed track courses recorded yet.</span>
+                {% endfor %}
+            </div>
+        </div>
+        <div>
+            <h3>Remaining Required Courses ({{ data.audit.remaining_courses|length }})</h3>
+            <div class="tags">
+                {% for c in data.audit.remaining_courses %}
+                    <span class="tag tag-pending" title="{{ c.courseName }}">{{ c.courseCode }}</span>
+                {% else %}
+                    <span class="muted">All track requirements completed!</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- FR-06: What-If GPA Simulator -->
+<section class="card">
+    <h2>What-If GPA Simulator</h2>
+    <p class="muted">Select courses and expected grades to preview your Term GPA and Projected CGPA.</p>
+
+    <div class="controls-row">
+        <select id="course-select">
+            {% for c in data.all_courses %}
+                <option value="{{ c.courseCode }}" data-credits="{{ c.credits }}">
+                    {{ c.courseCode }} - {{ c.courseName }} ({{ c.credits }} Cr)
+                </option>
+            {% endfor %}
+        </select>
+
+        <select id="grade-select">
+            {% for g in grade_options %}
+                <option value="{{ g }}">{{ g }}</option>
+            {% endfor %}
+        </select>
+
+        <button type="button" class="btn btn-primary" onclick="addSimulatedCourse()">+ Add Course</button>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Course Code</th>
+                <th>Credits</th>
+                <th>Expected Grade</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="sim-body">
+            <tr>
+                <td colspan="4" class="muted">No courses added to the simulator yet.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="sim-results">
+        <div>Predicted Term GPA: <strong id="pred-term-gpa">0.00</strong></div>
+        <div>Term Credits: <strong id="pred-term-credits">0</strong></div>
+        <div>Projected CGPA: <strong id="pred-cgpa">{{ "%.2f"|format(data.current_cgpa) }}</strong></div>
+        <div>Projected Total Credits: <strong id="pred-total-credits">{{ data.completed_credits }}</strong></div>
+    </div>
+</section>
+
+<!-- Academic History -->
+<section class="card">
+    <h2>Academic Transcript (Completed Courses)</h2>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Course Name</th>
+                <th>Credits</th>
+                <th>Grade</th>
+                <th>Semester</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for rec in data.records %}
+            <tr>
+                <td><strong>{{ rec.courseCode }}</strong></td>
+                <td>{{ rec.courseName }}</td>
+                <td>{{ rec.credits }}</td>
+                <td><strong>{{ rec.grade }}</strong></td>
+                <td>{{ rec.semester }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="muted">No completed academic records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<script>
+    const STUDENT_ID = "{{ data.student.studentId }}";
+    const INITIAL_CGPA = Number("{{ data.current_cgpa }}");
+    const INITIAL_CREDITS = Number("{{ data.completed_credits }}");
+    let plannedCourses = [];
+
+    const progressEl = document.getElementById("degree-progress-fill");
+    if (progressEl) {
+        progressEl.style.width = `${progressEl.dataset.progress}%`;
+    }
+
+    function addSimulatedCourse() {
+        const courseSelect = document.getElementById("course-select");
+        const option = courseSelect.options[courseSelect.selectedIndex];
+        const courseCode = option.value;
+        const credits = parseInt(option.dataset.credits, 10);
+        const grade = document.getElementById("grade-select").value;
+
+        plannedCourses.push({ courseCode, credits, grade });
+        renderSimTable();
+        recalculateGpa();
+    }
+
+    function removeSimulatedCourse(index) {
+        plannedCourses.splice(index, 1);
+        renderSimTable();
+        recalculateGpa();
+    }
+
+    function renderSimTable() {
+        const tbody = document.getElementById("sim-body");
+        if (plannedCourses.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="muted">No courses added to the simulator yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = plannedCourses.map((c, idx) => `
+            <tr>
+                <td><strong>${c.courseCode}</strong></td>
+                <td>${c.credits}</td>
+                <td><strong>${c.grade}</strong></td>
+                <td>
+                    <button type="button" class="btn btn-danger" onclick="removeSimulatedCourse(${idx})">Remove</button>
+                </td>
+            </tr>
+        `).join("");
+    }
+
+    async function recalculateGpa() {
+        if (plannedCourses.length === 0) {
+            document.getElementById("pred-term-gpa").textContent = "0.00";
+            document.getElementById("pred-term-credits").textContent = "0";
+            document.getElementById("pred-cgpa").textContent = INITIAL_CGPA.toFixed(2);
+            document.getElementById("pred-total-credits").textContent = INITIAL_CREDITS;
+            return;
+        }
+
+        const response = await fetch("/api/gpa/simulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                student_id: STUDENT_ID,
+                planned_courses: plannedCourses
+            })
+        });
+
+        if (!response.ok) return;
+        const result = await response.json();
+        document.getElementById("pred-term-gpa").textContent = result.termGpa.toFixed(2);
+        document.getElementById("pred-term-credits").textContent = result.termCredits;
+        document.getElementById("pred-cgpa").textContent = result.projectedCgpa.toFixed(2);
+        document.getElementById("pred-total-credits").textContent = result.projectedTotalCredits;
+    }
+</script>
+{% endblock %}

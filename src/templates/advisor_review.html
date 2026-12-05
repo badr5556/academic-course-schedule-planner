@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Advisor Schedule Review{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Academic Advisor Review Portal</h1>
+    <p class="subtitle">
+        Advisor: <strong>{{ data.advisor.name }}</strong> ({{ data.advisor.advisorId }}) &bull;
+        Department: <strong>{{ data.advisor.department }}</strong>
+    </p>
+</div>
+
+<div id="feedback-alert" class="alert"></div>
+
+{% if data.schedules %}
+    {% for sc in data.schedules %}
+    <section class="card" id="card-{{ sc.scheduleId }}">
+        <div class="schedule-header">
+            <div>
+                <h2>{{ sc.studentName }} ({{ sc.studentId }}) &mdash; {{ sc.semester }}</h2>
+                <p class="subtitle">
+                    Major: <strong>{{ sc.major }}</strong> &bull;
+                    Semester: <strong>{{ sc.studentSemester }}</strong> &bull;
+                    CGPA: <strong>{{ "%.2f"|format(sc.cgpa) }}</strong> &bull;
+                    Completed Credits: <strong>{{ sc.completedCredits }}</strong> &bull;
+                    Registered Credits: <strong>{{ sc.totalCredits }}</strong>
+                </p>
+            </div>
+            <span class="badge badge-{{ sc.status|lower }}" id="status-{{ sc.scheduleId }}">
+                {{ sc.status }}
+            </span>
+        </div>
+
+        <!-- Proposed Schedule Sections -->
+        <h3>Proposed Schedule Sections ({{ sc.sections|length }})</h3>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Section ID</th>
+                    <th>Course</th>
+                    <th>Cr</th>
+                    <th>Day &amp; Time</th>
+                    <th>Room</th>
+                    <th>Instructor</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sec in sc.sections %}
+                <tr>
+                    <td>{{ sec.sectionId }}</td>
+                    <td><strong>{{ sec.courseCode }}</strong> &mdash; {{ sec.courseName }}</td>
+                    <td>{{ sec.credits }}</td>
+                    <td>{{ sec.days }} ({{ sec.timeSlot }})</td>
+                    <td>{{ sec.room }}</td>
+                    <td>{{ sec.instructor }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="muted">No sections attached to this schedule.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- Student Historical Records -->
+        <details style="margin-top: 14px;">
+            <summary style="cursor: pointer; font-weight: 600; color: var(--primary);">
+                View Student Academic History ({{ sc.academicRecords|length }} records)
+            </summary>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Course</th>
+                        <th>Title</th>
+                        <th>Credits</th>
+                        <th>Grade</th>
+                        <th>Term</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in sc.academicRecords %}
+                    <tr>
+                        <td><strong>{{ rec.courseCode }}</strong></td>
+                        <td>{{ rec.courseName }}</td>
+                        <td>{{ rec.credits }}</td>
+                        <td><strong>{{ rec.grade }}</strong></td>
+                        <td>{{ rec.semester }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="muted">No prior academic records found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </details>
+
+        <!-- FR-11: Advisor Decision & Feedback Form -->
+        <div class="review-box">
+            <label for="comment-{{ sc.scheduleId }}" style="display:block; font-weight:600; margin-bottom:6px;">
+                Advisor Feedback Comment (required for rejection)
+            </label>
+            <textarea
+                id="comment-{{ sc.scheduleId }}"
+                placeholder="Write approval notes or reasons for rejection..."
+            >{{ sc.advisorComment or '' }}</textarea>
+
+            <div class="controls-row">
+                <button
+                    type="button"
+                    class="btn btn-success"
+                    onclick="submitReview('{{ sc.scheduleId }}', 'Approved')"
+                >
+                    Approve Schedule
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-danger"
+                    onclick="submitReview('{{ sc.scheduleId }}', 'Rejected')"
+                >
+                    Reject Schedule
+                </button>
+            </div>
+        </div>
+    </section>
+    {% endfor %}
+{% else %}
+    <div class="card">
+        <p class="muted">No student schedules are currently assigned to this advisor.</p>
+    </div>
+{% endif %}
+
+<script>
+    async function submitReview(scheduleId, action) {
+        const commentField = document.getElementById(`comment-${scheduleId}`);
+        const advisorComment = commentField.value.trim();
+        const alertBox = document.getElementById("feedback-alert");
+
+        alertBox.style.display = "none";
+
+        const response = await fetch("/api/advisor/review", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scheduleId, action, advisorComment })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alertBox.className = "alert alert-error";
+            alertBox.textContent = result.error || "Failed to update schedule status.";
+            alertBox.style.display = "block";
+            return;
+        }
+
+        const badge = document.getElementById(`status-${scheduleId}`);
+        badge.textContent = result.status;
+        badge.className = `badge badge-${result.status.toLowerCase()}`;
+        commentField.value = result.advisorComment;
+
+        alertBox.className = result.status === "Rejected" ? "alert alert-error" : "alert alert-success";
+        alertBox.textContent = result.message;
+        alertBox.style.display = "block";
+    }
+</script>
+{% endblock %}
