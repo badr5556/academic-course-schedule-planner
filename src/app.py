@@ -8,7 +8,7 @@ for path in (PROJECT_ROOT, SRC_DIR):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from src.database.db import DB_PATH
+from src.database.db import DatabaseConnection
 from src.database.seed import init_db
 from src.controllers.track1_controller import AuthController, CatalogController
 from src.controllers.schedule_controller import schedule_bp
@@ -78,6 +78,7 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
-    if not os.path.exists(DB_PATH):
+    db_path = DatabaseConnection().db_path
+    if not os.path.exists(db_path):
         init_db()
     app.run(debug=True, port=5000)

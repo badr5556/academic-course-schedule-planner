@@ -1,67 +1,79 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Course Catalog - Academic Course Schedule Planner</title>
-</head>
-<body>
-  <h2>Course Catalog Search & Filter</h2>
+{% extends "base.html" %}
+{% block title %}Course Catalog - Academic Course & Schedule Planner{% endblock %}
 
-  {% if user_name %}
-    <p>Signed in as: <strong>{{ user_name }}</strong> ({{ role }}) | <a href="/logout">Logout</a></p>
-  {% else %}
-    <p><a href="/login">Login</a></p>
-  {% endif %}
+{% block content %}
+<div class="page-header">
+    <h1>Course Catalog Search & Filter</h1>
+    <p class="subtitle">Browse available courses and weekly sections across departments.</p>
+</div>
 
-  <form method="GET" action="/catalog">
-    <input type="text" name="course_code" placeholder="Course Code (e.g. CSAI 203)" value="{{ filters.course_code }}" />
-    <input type="text" name="course_name" placeholder="Course Name" value="{{ filters.course_name }}" />
-    <input type="text" name="department" placeholder="Department (CSAI, DSAI, IT)" value="{{ filters.department }}" />
-    <input type="text" name="instructor" placeholder="Instructor Name" value="{{ filters.instructor }}" />
-    <label>
-      <input type="checkbox" name="no_thursday" value="1" {% if filters.no_thursday %}checked{% endif %} />
-      No Thursday
-    </label>
-    <button type="submit">Search</button>
-    <a href="/catalog">Reset</a>
-  </form>
-
-  <hr />
-
-  {% if courses %}
-    {% for course in courses %}
-      <div style="margin-bottom: 18px;">
-        <h3>{{ course.course_code }} — {{ course.course_name }} ({{ course.credits }} Cr.)</h3>
-        {% if course.sections %}
-          <table border="1" cellpadding="6" cellspacing="0">
-            <thead>
-              <tr>
-                <th>Section</th>
-                <th>Days</th>
-                <th>Time Slot</th>
-                <th>Room</th>
-                <th>Instructor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for sec in course.sections %}
-                <tr>
-                  <td>{{ sec.section_id }}</td>
-                  <td>{{ sec.days }}</td>
-                  <td>{{ sec.time_slot }}</td>
-                  <td>{{ sec.room }}</td>
-                  <td>{{ sec.instructor }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+<section class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+        {% if user_name %}
+            <div class="muted">
+                Signed in as: <strong style="color: var(--text);">{{ user_name }}</strong>
+                <span class="badge badge-draft" style="margin-left: 6px;">{{ role }}</span>
+            </div>
+            <a href="/logout" class="btn btn-danger" style="text-decoration: none; padding: 6px 12px; font-size: 0.85rem;">Logout</a>
         {% else %}
-          <p>No sections match the selected filter for this course.</p>
+            <div class="muted">Browsing as guest.</div>
+            <a href="/login" class="btn btn-primary" style="text-decoration: none; padding: 6px 14px; font-size: 0.85rem;">Login</a>
         {% endif %}
-      </div>
+    </div>
+
+    <form method="GET" action="/catalog" class="controls-row" style="margin-top: 0;">
+        <input type="text" name="course_code" placeholder="Course Code (e.g. CSAI 203)" value="{{ filters.course_code }}" />
+        <input type="text" name="course_name" placeholder="Course Name" value="{{ filters.course_name }}" />
+        <input type="text" name="department" placeholder="Department (CSAI, DSAI, IT)" value="{{ filters.department }}" />
+        <input type="text" name="instructor" placeholder="Instructor Name" value="{{ filters.instructor }}" />
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; cursor: pointer;">
+            <input type="checkbox" name="no_thursday" value="1" {% if filters.no_thursday %}checked{% endif %} />
+            No Thursday
+        </label>
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a href="/catalog" class="muted" style="text-decoration: none; font-weight: 600;">Reset</a>
+    </form>
+</section>
+
+{% if courses %}
+    {% for course in courses %}
+        <section class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <h2 style="margin-bottom: 0;">{{ course.course_code }} — {{ course.course_name }}</h2>
+                <span class="tag tag-success">{{ course.credits }} Cr.</span>
+            </div>
+
+            {% if course.sections %}
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Section</th>
+                            <th>Days</th>
+                            <th>Time Slot</th>
+                            <th>Room</th>
+                            <th>Instructor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sec in course.sections %}
+                            <tr>
+                                <td><strong>{{ sec.section_id }}</strong></td>
+                                <td>{{ sec.days }}</td>
+                                <td>{{ sec.time_slot }}</td>
+                                <td>{{ sec.room }}</td>
+                                <td>{{ sec.instructor }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="muted" style="margin-top: 10px;">No sections match the selected filter for this course.</p>
+            {% endif %}
+        </section>
     {% endfor %}
-  {% else %}
-    <p>No matching courses found.</p>
-  {% endif %}
-</body>
-</html>
+{% else %}
+    <section class="card">
+        <p class="muted">No matching courses found.</p>
+    </section>
+{% endif %}
+{% endblock %}

@@ -1,36 +1,64 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Login - Academic Course Schedule Planner</title>
-</head>
-<body>
-  <h2>Sign In</h2>
+{% extends "base.html" %}
+{% block title %}Login - Academic Course & Schedule Planner{% endblock %}
 
-  {% if error %}
-    <p style="color: #b91c1c;"><strong>{{ error }}</strong></p>
-  {% endif %}
+{% block content %}
+<div class="page-header">
+    <h1>Sign In</h1>
+    <p class="subtitle">Access your account in the Academic Course & Schedule Planner.</p>
+</div>
 
-  <form method="POST" action="/login">
-    <div>
-      <label>Email:</label><br />
-      <input type="email" name="email" value="{{ email or '' }}" required />
-    </div>
-    <br />
-    <div>
-      <label>Password:</label><br />
-      <input type="password" name="password" required />
-    </div>
-    <br />
-    <div>
-      <label>Admin 2FA Code (SystemAdmin only):</label><br />
-      <input type="text" name="two_fa_code" placeholder="246810" />
-    </div>
-    <br />
-    <button type="submit">Login</button>
-  </form>
+<section class="card" style="max-width: 520px; margin: 0 auto;">
+    <h2>Account Credentials</h2>
 
-  <hr />
-  <p><a href="/catalog">Go directly to Course Catalog</a></p>
-</body>
-</html>
+    {% if error %}
+        <div class="alert alert-error" style="display: block;">
+            <strong>{{ error }}</strong>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+        <div style="margin-bottom: 14px;">
+            <label for="email" style="display: block; font-weight: 600; margin-bottom: 6px;">Email</label>
+            <input
+                id="email"
+                type="email"
+                name="email"
+                value="{{ email or '' }}"
+                required
+                style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: #ffffff; color: var(--text);"
+            />
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <label for="password" style="display: block; font-weight: 600; margin-bottom: 6px;">Password</label>
+            <input
+                id="password"
+                type="password"
+                name="password"
+                required
+                style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: #ffffff; color: var(--text);"
+            />
+        </div>
+
+        <div style="margin-bottom: 18px;">
+            <label for="two_fa_code" style="display: block; font-weight: 600; margin-bottom: 6px;">
+                Admin 2FA Code (SystemAdmin only)
+            </label>
+            <input
+                id="two_fa_code"
+                type="text"
+                name="two_fa_code"
+                placeholder="246810"
+                style="width: 100%;"
+            />
+        </div>
+
+        <div class="controls-row" style="margin-top: 0; justify-content: space-between;">
+            <button type="submit" class="btn btn-primary">Login</button>
+            <a href="/catalog" class="muted" style="text-decoration: none; font-weight: 600;">
+                Go directly to Course Catalog →
+            </a>
+        </div>
+    </form>
+</section>
+{% endblock %}
