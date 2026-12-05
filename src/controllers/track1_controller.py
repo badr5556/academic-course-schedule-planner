@@ -32,7 +32,7 @@ class AuthController:
         if active_role == "SystemAdmin":
             return redirect(url_for("admin_home"))
         if active_role == "AcademicAdvisor":
-            return redirect(url_for("advisor_home"))
+            return redirect(url_for("advisor.advisor_view"))
         return redirect(url_for("catalog"))
 
     @staticmethod
@@ -85,4 +85,4 @@ class CatalogController:
             department=criteria.get("department", ""),
             instructor=criteria.get("instructor", ""),
             no_thursday=bool(criteria.get("no_thursday", False)),
-        )
+        ) 
