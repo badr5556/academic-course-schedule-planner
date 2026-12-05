@@ -1,26 +1,83 @@
 import os
 import sys
-from flask import Flask, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, session
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-if BASE_DIR not in sys.path:
-    sys.path.insert(0, BASE_DIR)
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SRC_DIR, ".."))
+for path in (PROJECT_ROOT, SRC_DIR):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
-from database.db import DB_PATH
-from database.seed import init_db
-from controllers.schedule_controller import schedule_bp
+from src.database.db import DB_PATH
+from src.database.seed import init_db
+from src.controllers.track1_controller import AuthController, CatalogController
+from src.controllers.schedule_controller import schedule_bp
+from src.controllers.gpa_controller import gpa_bp
+from src.controllers.advisor_controller import advisor_bp
 
-app = Flask(__name__)
-app.secret_key = "csai203_academic_planner_secret"
-app.register_blueprint(schedule_bp)
+
+def create_app():
+    app = Flask(__name__, template_folder="templates", static_folder="static")
+    app.secret_key = os.environ.get("SECRET_KEY", "csai203-academic-planner-secret-key")
+
+    app.register_blueprint(schedule_bp)
+    app.register_blueprint(gpa_bp)
+    app.register_blueprint(advisor_bp)
+
+    @app.route("/")
+    def index():
+        if session.get("user_id"):
+            return AuthController.redirect_by_role()
+        return redirect(url_for("login"))
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        error = None
+        email = ""
+        if request.method == "POST":
+            email = request.form.get("email", "")
+            password = request.form.get("password", "")
+            two_fa_code = request.form.get("two_fa_code", "")
+            ok, message = AuthController.authenticate(email, password, two_fa_code)
+            if ok:
+                return AuthController.redirect_by_role()
+            error = message
+
+        return render_template("login.html", error=error, email=email)
+
+    @app.route("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.route("/catalog")
+    def catalog():
+        filters = {
+            "course_code": request.args.get("course_code", ""),
+            "course_name": request.args.get("course_name", ""),
+            "department": request.args.get("department", ""),
+            "instructor": request.args.get("instructor", ""),
+            "no_thursday": request.args.get("no_thursday") == "1",
+        }
+        courses = CatalogController.search_courses(filters)
+        return render_template(
+            "catalog.html",
+            courses=courses,
+            filters=filters,
+            user_name=session.get("name"),
+            role=session.get("role"),
+        )
+
+    @app.route("/admin")
+    def admin_home():
+        return f"SystemAdmin Portal — {session.get('name', 'Guest')} | <a href='/catalog'>Catalog</a> | <a href='/logout'>Logout</a>"
+
+    return app
 
 
-@app.route("/")
-def index():
-    return redirect(url_for("schedule.timetable_builder"))
-
+app = create_app()
 
 if __name__ == "__main__":
     if not os.path.exists(DB_PATH):
         init_db()
-    app.run(debug=True)
+    app.run(debug=True, port=5000)
