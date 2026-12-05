@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Academic Course &amp; Schedule Planner{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+    <header class="navbar">
+        <div class="nav-brand">Academic Course &amp; Schedule Planner</div>
+        <nav class="nav-links">
+            <a href="/gpa" class="{% if request.path == '/gpa' %}active{% endif %}">GPA &amp; Degree Audit</a>
+            <a href="/advisor" class="{% if request.path == '/advisor' %}active{% endif %}">Advisor Review</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
