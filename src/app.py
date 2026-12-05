@@ -2,11 +2,16 @@ import os
 import sys
 from flask import Flask, render_template, request, redirect, url_for, session
 
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(SRC_DIR, ".."))
+for path in (PROJECT_ROOT, SRC_DIR):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
+from src.database.db import DB_PATH
+from src.database.seed import init_db
 from src.controllers.track1_controller import AuthController, CatalogController
+from src.controllers.schedule_controller import schedule_bp
 from src.controllers.gpa_controller import gpa_bp
 from src.controllers.advisor_controller import advisor_bp
 
@@ -15,11 +20,10 @@ def create_app():
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.secret_key = os.environ.get("SECRET_KEY", "csai203-academic-planner-secret-key")
 
-    # Track 3 Blueprints (Youssef: GPA Simulator, Degree Audit, Advisor Review)
+    app.register_blueprint(schedule_bp)
     app.register_blueprint(gpa_bp)
     app.register_blueprint(advisor_bp)
 
-    # Track 1 Routes (Badr: Auth & Catalog)
     @app.route("/")
     def index():
         if session.get("user_id"):
@@ -74,4 +78,6 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
+    if not os.path.exists(DB_PATH):
+        init_db()
     app.run(debug=True, port=5000)

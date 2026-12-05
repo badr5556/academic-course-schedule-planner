@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weekly Timetable Builder</title>
+    <style>
+        :root {
+            --bg: #f4f6f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --cell-bg: #eff6ff;
+            --cell-border: #bfdbfe;
+        }
+        body.dark {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --border: #334155;
+            --primary: #3b82f6;
+            --primary-hover: #60a5fa;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --cell-bg: #172554;
+            --cell-border: #1d4ed8;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); transition: 0.2s; }
+        .navbar {
+            background: var(--card); border-bottom: 1px solid var(--border);
+            padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .navbar h1 { font-size: 18px; margin: 0; }
+        .nav-controls { display: flex; gap: 10px; align-items: center; }
+        select, input[type="text"] {
+            padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); font-size: 14px;
+        }
+        .theme-btn {
+            padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); cursor: pointer; font-size: 14px;
+        }
+        .wrapper { max-width: 1280px; margin: 20px auto; padding: 0 14px; }
+        .status-bar {
+            background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+            padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
+        }
+        .badge {
+            padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            display: inline-block;
+        }
+        .badge-Draft { background: #e2e8f0; color: #334155; }
+        .badge-Pending { background: #fef3c7; color: #92400e; }
+        .badge-Approved { background: #dcfce7; color: #166534; }
+        .badge-Rejected { background: #fee2e2; color: #991b1b; }
+        .credits-ok { color: var(--success); font-weight: 700; }
+        .credits-warn { color: var(--danger); font-weight: 700; }
+        .btn {
+            padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer;
+            font-weight: 600; font-size: 13px;
+        }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; padding: 4px 8px; font-size: 11px; }
+        .alert {
+            padding: 12px 16px; border-radius: 8px; margin-bottom: 16px;
+            font-size: 14px; font-weight: 600;
+        }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 10px; padding: 20px; margin-bottom: 20px;
+        }
+        .card h2 { margin-top: 0; font-size: 17px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .grid-scroll { overflow-x: auto; }
+        table.timetable { width: 100%; border-collapse: collapse; min-width: 850px; }
+        table.timetable th, table.timetable td {
+            border: 1px solid var(--border); padding: 8px; vertical-align: top; width: 14.5%;
+        }
+        table.timetable th.time-col { width: 13%; background: var(--bg); font-size: 12px; }
+        table.timetable th { background: var(--bg); text-align: center; font-size: 13px; }
+        .sec-block {
+            background: var(--cell-bg); border: 1px solid var(--cell-border);
+            border-radius: 6px; padding: 8px; margin-bottom: 6px; font-size: 12px;
+        }
+        .sec-block strong { display: block; color: var(--primary); font-size: 13px; }
+        .sec-block small { display: block; color: var(--muted); margin: 2px 0 6px; }
+        .filter-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+        table.catalog { width: 100%; border-collapse: collapse; }
+        table.catalog th, table.catalog td {
+            text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 13px;
+        }
+        table.catalog th { color: var(--muted); }
+        .full-tag { color: var(--danger); font-weight: 700; }
+        .open-tag { color: var(--success); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="navbar">
+    <h1>Academic Course & Schedule Planner — Timetable Builder</h1>
+    <div class="nav-controls">
+        <form method="GET" action="/timetable" style="display: flex; gap: 8px; align-items: center;">
+            <label for="student_select" style="font-size: 13px; color: var(--muted);">Active Student:</label>
+            <select id="student_select" name="student_id" onchange="this.form.submit()">
+                {% for st in all_students %}
+                <option value="{{ st.studentId }}" {% if st.studentId == student.studentId %}selected{% endif %}>
+                    {{ st.name }} ({{ st.studentId }})
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+        <button class="theme-btn" onclick="toggleTheme()">Dark / Light</button>
+    </div>
+</div>
+
+<div class="wrapper">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="status-bar">
+        <div>
+            <strong>{{ student.name }}</strong> ({{ student.studentId }}) |
+            Major: <strong>{{ student.major }}</strong> |
+            Semester: <strong>{{ schedule.semester }}</strong> |
+            Status: <span class="badge badge-{{ schedule.status }}">{{ schedule.status }}</span>
+            {% if schedule.advisorComment %}
+            <div style="margin-top: 6px; font-size: 13px; color: var(--danger);">
+                Advisor Comment: {{ schedule.advisorComment }}
+            </div>
+            {% endif %}
+        </div>
+        <div style="display: flex; gap: 18px; align-items: center;">
+            <div>
+                Registered Credits:
+                <span class="{% if 12 <= total_credits <= 18 %}credits-ok{% else %}credits-warn{% endif %}">
+                    {{ total_credits }} / 18 Cr
+                </span>
+                <small style="color: var(--muted); display: block;">(Allowed: 12 - 18 Cr)</small>
+            </div>
+            <form method="POST" action="/schedule/submit">
+                <input type="hidden" name="student_id" value="{{ student.studentId }}">
+                <button type="submit" class="btn btn-success">Submit to Advisor</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Weekly Timetable Grid (Sat - Thu | 8:00 AM - 6:00 PM)</h2>
+        <div class="grid-scroll">
+            <table class="timetable">
+                <thead>
+                    <tr>
+                        <th class="time-col">Time Slot</th>
+                        {% for day in days %}
+                        <th>{{ day }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for slot in time_slots %}
+                    <tr>
+                        <th class="time-col">{{ slot }}</th>
+                        {% for day in days %}
+                        <td>
+                            {% for sec in grid[slot][day] %}
+                            <div class="sec-block">
+                                <strong>{{ sec.sectionId }}</strong>
+                                <span>{{ sec.courseName }}</span>
+                                <small>{{ sec.room }} | {{ sec.instructor }}</small>
+                                <form method="POST" action="/schedule/remove">
+                                    <input type="hidden" name="student_id" value="{{ student.studentId }}">
+                                    <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
+                                    <button type="submit" class="btn btn-danger">Remove</button>
+                                </form>
+                            </div>
+                            {% endfor %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if waitlist_entries %}
+    <div class="card">
+        <h2>My Active Waitlist Entries</h2>
+        <table class="catalog">
+            <thead>
+                <tr>
+                    <th>Section</th>
+                    <th>Course</th>
+                    <th>Schedule</th>
+                    <th>Priority Score</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for wl in waitlist_entries %}
+                <tr>
+                    <td><strong>{{ wl.sectionId }}</strong></td>
+                    <td>{{ wl.courseName }}</td>
+                    <td>{{ wl.days }} {{ wl.timeSlot }}</td>
+                    <td><strong>{{ wl.priorityScore }}</strong></td>
+                    <td><span class="badge badge-Pending">{{ wl.status }}</span></td>
+                    <td>
+                        <form method="POST" action="/schedule/waitlist/leave">
+                            <input type="hidden" name="student_id" value="{{ student.studentId }}">
+                            <input type="hidden" name="entry_id" value="{{ wl.entryId }}">
+                            <button type="submit" class="btn btn-danger">Leave</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="card">
+        <h2>Available Course Sections (Add to Schedule or Join Waitlist)</h2>
+        <form method="GET" action="/timetable" class="filter-form">
+            <input type="hidden" name="student_id" value="{{ student.studentId }}">
+            <input type="text" name="q" value="{{ search_query }}" placeholder="Search code, title, instructor..." style="min-width: 260px;">
+            <label style="font-size: 13px; cursor: pointer;">
+                <input type="checkbox" name="no_thursday" value="1" {% if no_thursday %}checked{% endif %}>
+                No Thursday
+            </label>
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a href="/timetable?student_id={{ student.studentId }}" style="font-size: 13px; color: var(--muted); text-decoration: none;">Reset</a>
+        </form>
+
+        <div class="grid-scroll">
+            <table class="catalog">
+                <thead>
+                    <tr>
+                        <th>Section ID</th>
+                        <th>Course</th>
+                        <th>Cr</th>
+                        <th>Day & Time</th>
+                        <th>Room</th>
+                        <th>Instructor</th>
+                        <th>Seats</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sec in available_sections %}
+                    <tr>
+                        <td><strong>{{ sec.sectionId }}</strong></td>
+                        <td>{{ sec.courseCode }} - {{ sec.courseName }}</td>
+                        <td>{{ sec.credits }}</td>
+                        <td>{{ sec.days }} | {{ sec.timeSlot }}</td>
+                        <td>{{ sec.room }}</td>
+                        <td>{{ sec.instructor }}</td>
+                        <td>
+                            {% if sec.enrolledCount >= sec.capacity %}
+                            <span class="full-tag">Full ({{ sec.enrolledCount }}/{{ sec.capacity }})</span>
+                            {% else %}
+                            <span class="open-tag">{{ sec.enrolledCount }}/{{ sec.capacity }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if sec.sectionId in registered_section_ids %}
+                            <span class="badge badge-Approved">Added</span>
+                            {% elif sec.sectionId in waitlisted_section_ids %}
+                            <span class="badge badge-Pending">Waitlisted</span>
+                            {% elif sec.enrolledCount >= sec.capacity %}
+                            <form method="POST" action="/schedule/waitlist">
+                                <input type="hidden" name="student_id" value="{{ student.studentId }}">
+                                <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
+                                <button type="submit" class="btn btn-warning">Join Waitlist</button>
+                            </form>
+                            {% else %}
+                            <form method="POST" action="/schedule/add">
+                                <input type="hidden" name="student_id" value="{{ student.studentId }}">
+                                <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
+                                <button type="submit" class="btn btn-primary">+ Add</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function toggleTheme() {
+        document.body.classList.toggle('dark');
+        localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+    }
+    if (localStorage.getItem('theme') === 'dark') {
+        document.body.classList.add('dark');
+    }
+</script>
+
+</body>
+</html>
