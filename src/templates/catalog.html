@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Course Catalog - Academic Course Schedule Planner</title>
+</head>
+<body>
+  <h2>Course Catalog Search & Filter</h2>
+
+  {% if user_name %}
+    <p>Signed in as: <strong>{{ user_name }}</strong> ({{ role }}) | <a href="/logout">Logout</a></p>
+  {% else %}
+    <p><a href="/login">Login</a></p>
+  {% endif %}
+
+  <form method="GET" action="/catalog">
+    <input type="text" name="course_code" placeholder="Course Code (e.g. CSAI 203)" value="{{ filters.course_code }}" />
+    <input type="text" name="course_name" placeholder="Course Name" value="{{ filters.course_name }}" />
+    <input type="text" name="department" placeholder="Department (CSAI, DSAI, IT)" value="{{ filters.department }}" />
+    <input type="text" name="instructor" placeholder="Instructor Name" value="{{ filters.instructor }}" />
+    <label>
+      <input type="checkbox" name="no_thursday" value="1" {% if filters.no_thursday %}checked{% endif %} />
+      No Thursday
+    </label>
+    <button type="submit">Search</button>
+    <a href="/catalog">Reset</a>
+  </form>
+
+  <hr />
+
+  {% if courses %}
+    {% for course in courses %}
+      <div style="margin-bottom: 18px;">
+        <h3>{{ course.course_code }} — {{ course.course_name }} ({{ course.credits }} Cr.)</h3>
+        {% if course.sections %}
+          <table border="1" cellpadding="6" cellspacing="0">
+            <thead>
+              <tr>
+                <th>Section</th>
+                <th>Days</th>
+                <th>Time Slot</th>
+                <th>Room</th>
+                <th>Instructor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sec in course.sections %}
+                <tr>
+                  <td>{{ sec.section_id }}</td>
+                  <td>{{ sec.days }}</td>
+                  <td>{{ sec.time_slot }}</td>
+                  <td>{{ sec.room }}</td>
+                  <td>{{ sec.instructor }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p>No sections match the selected filter for this course.</p>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>No matching courses found.</p>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login - Academic Course Schedule Planner</title>
+</head>
+<body>
+  <h2>Sign In</h2>
+
+  {% if error %}
+    <p style="color: #b91c1c;"><strong>{{ error }}</strong></p>
+  {% endif %}
+
+  <form method="POST" action="/login">
+    <div>
+      <label>Email:</label><br />
+      <input type="email" name="email" value="{{ email or '' }}" required />
+    </div>
+    <br />
+    <div>
+      <label>Password:</label><br />
+      <input type="password" name="password" required />
+    </div>
+    <br />
+    <div>
+      <label>Admin 2FA Code (SystemAdmin only):</label><br />
+      <input type="text" name="two_fa_code" placeholder="246810" />
+    </div>
+    <br />
+    <button type="submit">Login</button>
+  </form>
+
+  <hr />
+  <p><a href="/catalog">Go directly to Course Catalog</a></p>
+</body>
+</html>
