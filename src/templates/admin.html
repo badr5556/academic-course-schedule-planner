@@ -1,7 +1,6 @@
-@"
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
-{% block title %}Admin Portal — Academic Course Planner{% endblock %}
+{% block title %}SystemAdmin Portal — Academic Course Planner{% endblock %}
 
 {% block content %}
 <style>
@@ -114,7 +113,7 @@
 
 <div class="admin-wrap">
   <div class="admin-header">
-    <h1>Admin Portal</h1>
+    <h1>SystemAdmin Portal</h1>
     <span class="admin-badge">2FA Protected</span>
   </div>
 
@@ -142,9 +141,22 @@
           </thead>
           <tbody>
             {% for course in course_list %}
+              {% set c_map = course | dictsort if course is mapping else none %}
               <tr>
-                <td>{{ course.code if course.code is defined else (course.course_code if course.course_code is defined else course) }}</td>
-                <td>{{ course.name if course.name is defined else (course.title if course.title is defined else '') }}</td>
+                <td>
+                  {% if course is mapping %}
+                    {{ course.get('code') or course.get('course_code') or course.get('courseCode') or course }}
+                  {% else %}
+                    {{ course.code if course.code is defined else (course.course_code if course.course_code is defined else course) }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if course is mapping %}
+                    {{ course.get('name') or course.get('title') or course.get('courseName') or '' }}
+                  {% else %}
+                    {{ course.name if course.name is defined else (course.title if course.title is defined else '') }}
+                  {% endif %}
+                </td>
               </tr>
             {% endfor %}
           </tbody>
@@ -168,9 +180,34 @@
           </thead>
           <tbody>
             {% for sec in section_list %}
+              {% set sec_dict = sec if sec is mapping else {} %}
               <tr>
-                <td>{{ sec.section_id if sec.section_id is defined else (sec.id if sec.id is defined else sec) }}</td>
-                <td>{{ sec.days if sec.days is defined else '' }} {{ sec.time_slot if sec.time_slot is defined else '' }} {{ sec.room if sec.room is defined else '' }}</td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('section_id') or sec.get('sectionId') or sec.get('id') or sec.get('course_code') or '' }}
+                  {% else %}
+                    {% set row_keys = sec.keys() if sec.keys is defined else [] %}
+                    {% if 'section_id' in row_keys %}
+                      {{ sec['section_id'] }}
+                    {% elif 'id' in row_keys %}
+                      {{ sec['id'] }}
+                    {% elif 'course_code' in row_keys %}
+                      {{ sec['course_code'] }}
+                    {% else %}
+                      {{ sec.section_id if sec.section_id is defined else (sec.id if sec.id is defined else 'Section') }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('days') or '' }} {{ sec.get('time_slot') or sec.get('timeSlot') or '' }} {{ sec.get('room') or '' }}
+                  {% else %}
+                    {% set row_keys = sec.keys() if sec.keys is defined else [] %}
+                    {{ sec['days'] if 'days' in row_keys else '' }}
+                    {{ sec['time_slot'] if 'time_slot' in row_keys else (sec['timeSlot'] if 'timeSlot' in row_keys else '') }}
+                    {{ sec['room'] if 'room' in row_keys else '' }}
+                  {% endif %}
+                </td>
               </tr>
             {% endfor %}
           </tbody>
@@ -182,4 +219,3 @@
   </section>
 </div>
 {% endblock %}
-"@ | Set-Content -Encoding UTF8 "src\templates\admin.html"
