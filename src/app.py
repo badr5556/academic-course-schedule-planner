@@ -42,6 +42,20 @@ def roles_required(*allowed_roles):
     return decorator
 
 
+def _load_admin_sections():
+    """Best-effort fetch of course sections for the Admin Portal."""
+    try:
+        db = DatabaseConnection()
+        conn = db.get_connection()
+        try:
+            rows = conn.execute("SELECT * FROM sections").fetchall()
+            return [dict(row) if hasattr(row, "keys") else row for row in rows]
+        finally:
+            conn.close()
+    except Exception:
+        return []
+
+
 def create_app():
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.secret_key = os.environ.get("SECRET_KEY", "csai203-academic-planner-secret-key")
@@ -97,7 +111,15 @@ def create_app():
     @app.route("/admin")
     @roles_required("SystemAdmin")
     def admin_home():
-        return f"SystemAdmin Portal — {session.get('name', 'Guest')} | <a href='/catalog'>Catalog</a> | <a href='/logout'>Logout</a>"
+        courses = CatalogController.search_courses({})
+        sections = _load_admin_sections()
+        return render_template(
+            "admin.html",
+            courses=courses,
+            sections=sections,
+            user_name=session.get("name"),
+            role=session.get("role"),
+        )
 
     return app
 
