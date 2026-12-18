@@ -1,10 +1,9 @@
-from flask import Blueprint, render_template, request, jsonify, session
+from flask import Blueprint, render_template, session, redirect, url_for, abort
 from src.database.db import get_db_connection
 from src.models.user import Student
 
 gpa_bp = Blueprint("gpa", __name__)
 
-# Reference curriculum tracks used for Degree Audit calculations (FR-07)
 CURRICULUM_TRACKS = {
     "Software Development": [
         "CSAI 100", "CSAI 101", "CSAI 102", "CSAI 252", "CSAI 151",
@@ -33,13 +32,15 @@ CURRICULUM_TRACKS = {
 GRADE_POINTS = Student.GRADE_POINTS
 
 
-def _get_student_id() -> str:
-    """Resolve active student ID from query params, session, or default seed account."""
-    return request.args.get("student_id") or session.get("studentId") or "202400101"
+def _get_student_id():
+    if not session.get("user_id"):
+        return None
+    if session.get("role") != "Student":
+        abort(403)
+    return session.get("studentId")
 
 
 def _compute_gpa_and_audit(student_id: str):
-    """Fetch academic history and compute current CGPA and degree audit progress."""
     conn = get_db_connection()
     student_row = conn.execute(
         """
@@ -74,7 +75,6 @@ def _compute_gpa_and_audit(student_id: str):
 
     records_list = [dict(r) for r in records]
 
-    # Calculate quality points and earned credits from completed academic records
     total_points = 0.0
     total_credits = 0
     passed_codes = set()
@@ -97,7 +97,6 @@ def _compute_gpa_and_audit(student_id: str):
         total_credits if total_credits > 0 else int(student_row["completedCredits"])
     )
 
-    # Compute Degree Audit against the student's declared major track (FR-07)
     major = student_row["major"]
     track_codes = CURRICULUM_TRACKS.get(major, [])
     completed_courses = []
@@ -140,7 +139,11 @@ def _compute_gpa_and_audit(student_id: str):
 
 @gpa_bp.route("/gpa", methods=["GET"])
 def gpa_view():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
     student_id = _get_student_id()
+    if not student_id:
+        abort(403)
     data = _compute_gpa_and_audit(student_id)
     if not data:
         return "Student not found", 404
@@ -149,57 +152,3 @@ def gpa_view():
         data=data,
         grade_options=list(GRADE_POINTS.keys()),
     )
-
-
-@gpa_bp.route("/api/gpa/simulate", methods=["POST"])
-def simulate_gpa():
-    """
-    Calculate projected Term GPA and Cumulative GPA from target grades (FR-06).
-    Expected JSON payload:
-    {
-      "student_id": "202400101",
-      "planned_courses": [
-        {"courseCode": "CSAI 203", "credits": 3, "grade": "A"}
-      ]
-    }
-    """
-    payload = request.get_json(silent=True) or {}
-    student_id = payload.get("student_id") or _get_student_id()
-    planned_courses = payload.get("planned_courses", [])
-
-    data = _compute_gpa_and_audit(student_id)
-    if not data:
-        return jsonify({"error": "Student not found"}), 404
-
-    term_points = 0.0
-    term_credits = 0
-    for item in planned_courses:
-        grade = str(item.get("grade", "")).strip().upper()
-        credits = int(item.get("credits", 0))
-        pts = GRADE_POINTS.get(grade)
-        if pts is not None and credits > 0:
-            term_points += pts * credits
-            term_credits += credits
-
-    term_gpa = round(term_points / term_credits, 2) if term_credits > 0 else 0.0
-
-    prev_credits = data["completed_credits"]
-    prev_points = (
-        data["total_quality_points"]
-        if data["total_quality_points"] > 0
-        else data["current_cgpa"] * prev_credits
-    )
-
-    new_total_credits = prev_credits + term_credits
-    projected_cgpa = (
-        round((prev_points + term_points) / new_total_credits, 2)
-        if new_total_credits > 0
-        else 0.0
-    )
-
-    return jsonify({
-        "termGpa": term_gpa,
-        "termCredits": term_credits,
-        "projectedCgpa": projected_cgpa,
-        "projectedTotalCredits": new_total_credits,
-    })

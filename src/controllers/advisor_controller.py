@@ -1,16 +1,18 @@
-from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for
+from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, abort
 from src.database.db import get_db_connection
 
 advisor_bp = Blueprint("advisor", __name__)
 
 
-def _get_advisor_id() -> str:
-    """Resolve active advisor ID from query params, session, or default seed account."""
-    return request.args.get("advisor_id") or session.get("advisorId") or "ADV-01"
+def _get_advisor_id():
+    if not session.get("user_id"):
+        return None
+    if session.get("role") != "AcademicAdvisor":
+        abort(403)
+    return session.get("advisorId")
 
 
 def _fetch_advisor_dashboard(advisor_id: str):
-    """Fetch advisor profile, assigned student schedules, sections, and academic records."""
     conn = get_db_connection()
 
     advisor = conn.execute(
@@ -27,7 +29,6 @@ def _fetch_advisor_dashboard(advisor_id: str):
         conn.close()
         return None
 
-    # Fetch all schedules for students assigned to this advisor (Pending first)
     schedule_rows = conn.execute(
         """
         SELECT sc.scheduleId, sc.studentId, sc.semester, sc.status, sc.advisorComment,
@@ -45,8 +46,6 @@ def _fetch_advisor_dashboard(advisor_id: str):
     schedules = []
     for row in schedule_rows:
         item = dict(row)
-
-        # Fetch all sections linked to this schedule
         sections = conn.execute(
             """
             SELECT cs.sectionId, cs.courseCode, c.courseName, c.credits,
@@ -61,11 +60,9 @@ def _fetch_advisor_dashboard(advisor_id: str):
         ).fetchall()
         item["sections"] = [dict(sec) for sec in sections]
 
-        # Sum unique course credits (avoid double-counting Lecture + Lab of the same course)
         unique_courses = {sec["courseCode"]: sec["credits"] for sec in item["sections"]}
         item["totalCredits"] = sum(unique_courses.values())
 
-        # Fetch student's historical academic records for advisor review
         records = conn.execute(
             """
             SELECT ar.courseCode, c.courseName, c.credits, ar.grade, ar.semester
@@ -86,7 +83,11 @@ def _fetch_advisor_dashboard(advisor_id: str):
 
 @advisor_bp.route("/advisor", methods=["GET"])
 def advisor_view():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
     advisor_id = _get_advisor_id()
+    if not advisor_id:
+        abort(403)
     data = _fetch_advisor_dashboard(advisor_id)
     if not data:
         return "Advisor not found", 404
@@ -95,10 +96,15 @@ def advisor_view():
 
 @advisor_bp.route("/api/advisor/review", methods=["POST"])
 def review_schedule():
-    """
-    Approve or reject a submitted student schedule and save advisor feedback (FR-11).
-    Supports both JSON API requests and standard HTML form submissions.
-    """
+    if not session.get("user_id"):
+        return jsonify({"error": "Authentication required"}), 401
+    if session.get("role") != "AcademicAdvisor":
+        return jsonify({"error": "Forbidden"}), 403
+
+    advisor_id = session.get("advisorId")
+    if not advisor_id:
+        return jsonify({"error": "Advisor profile not found in session"}), 403
+
     payload = request.get_json(silent=True) or {} if request.is_json else request.form
 
     schedule_id = payload.get("scheduleId")
@@ -118,12 +124,18 @@ def review_schedule():
 
     conn = get_db_connection()
     existing = conn.execute(
-        "SELECT scheduleId FROM SCHEDULES WHERE scheduleId = ?", (schedule_id,)
+        """
+        SELECT sc.scheduleId
+        FROM SCHEDULES sc
+        JOIN STUDENTS s ON sc.studentId = s.studentId
+        WHERE sc.scheduleId = ? AND s.advisorId = ?
+        """,
+        (schedule_id, advisor_id),
     ).fetchone()
 
     if not existing:
         conn.close()
-        return jsonify({"error": "Schedule not found."}), 404
+        return jsonify({"error": "Schedule not found or not assigned to this advisor."}), 404
 
     final_comment = comment if comment else "Approved by academic advisor."
     conn.execute(

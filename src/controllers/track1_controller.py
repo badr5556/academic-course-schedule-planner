@@ -1,4 +1,5 @@
 from flask import session, redirect, url_for
+from src.database.db import get_db_connection
 from src.models.track1_models import User, Course
 
 ADMIN_2FA_CODE = "246810"
@@ -16,6 +17,25 @@ class AuthController:
         return user
 
     @staticmethod
+    def _populate_role_ids(user_id, role):
+        conn = get_db_connection()
+        try:
+            if role == "Student":
+                row = conn.execute(
+                    "SELECT studentId FROM STUDENTS WHERE userId = ?", (user_id,)
+                ).fetchone()
+                if row:
+                    session["studentId"] = row["studentId"]
+            elif role == "AcademicAdvisor":
+                row = conn.execute(
+                    "SELECT advisorId FROM ACADEMIC_ADVISORS WHERE userId = ?", (user_id,)
+                ).fetchone()
+                if row:
+                    session["advisorId"] = row["advisorId"]
+        finally:
+            conn.close()
+
+    @staticmethod
     def create_session(user):
         session.clear()
         session["user_id"] = user.user_id
@@ -23,6 +43,7 @@ class AuthController:
         session["email"] = user.email
         session["role"] = user.role
         session["extra"] = user.extra_info
+        AuthController._populate_role_ids(user.user_id, user.role)
         session.pop("failed_attempts", None)
         session.pop("pending_2fa_email", None)
 
@@ -65,7 +86,7 @@ class AuthController:
         if user.role == "SystemAdmin":
             if not (two_fa_code or "").strip():
                 session["pending_2fa_email"] = user.email
-                return False, f"Admin 2FA code required (demo code: {ADMIN_2FA_CODE})."
+                return False, "Admin 2FA code required."
             if (two_fa_code or "").strip() != ADMIN_2FA_CODE:
                 failed += 1
                 session["failed_attempts"] = failed
@@ -85,4 +106,4 @@ class CatalogController:
             department=criteria.get("department", ""),
             instructor=criteria.get("instructor", ""),
             no_thursday=bool(criteria.get("no_thursday", False)),
-        ) 
+        )

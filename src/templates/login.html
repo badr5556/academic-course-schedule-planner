@@ -3,58 +3,58 @@
 
 {% block content %}
 <div class="page-header">
-    <h1>Sign In</h1>
-    <p class="subtitle">Access your account in the Academic Course & Schedule Planner.</p>
+  <h1>Sign In</h1>
+  <p class="subtitle">Access your account in the Academic Course & Schedule Planner.</p>
 </div>
 
 <section class="card" style="max-width: 520px; margin: 0 auto;">
-    <h2>Account Credentials</h2>
+  <h2>Account Credentials</h2>
 
-    {% if error %}
-        <div class="alert alert-error" style="display: block;">
-            <strong>{{ error }}</strong>
-        </div>
-    {% endif %}
+  {% if error %}
+    <div class="alert alert-error" style="display: block;">
+      <strong>{{ error }}</strong>
+    </div>
+  {% endif %}
 
-    <form method="POST" action="/login">
-        <div style="margin-bottom: 14px;">
-            <label for="email" style="display: block; font-weight: 600; margin-bottom: 6px;">Email</label>
-            <input
-                id="email"
-                type="email"
-                name="email"
-                value="{{ email or '' }}"
-                required
-                style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: #ffffff; color: var(--text);"
-            />
-        </div>
+  <form method="POST" action="/login">
+    <div style="margin-bottom: 14px;">
+      <label for="email" style="display: block; font-weight: 600; margin-bottom: 6px;">Email</label>
+      <input
+        id="email"
+        type="email"
+        name="email"
+        value="{{ email or '' }}"
+        required
+        style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: var(--surface); color: var(--text);"
+      />
+    </div>
 
-        <div style="margin-bottom: 14px;">
-            <label for="password" style="display: block; font-weight: 600; margin-bottom: 6px;">Password</label>
-            <input
-                id="password"
-                type="password"
-                name="password"
-                required
-                style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: #ffffff; color: var(--text);"
-            />
-        </div>
+    <div style="margin-bottom: 14px;">
+      <label for="password" style="display: block; font-weight: 600; margin-bottom: 6px;">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        required
+        style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: var(--surface); color: var(--text);"
+      />
+    </div>
 
-        <div style="margin-bottom: 18px;">
-            <label for="two_fa_code" style="display: block; font-weight: 600; margin-bottom: 6px;">
-                Admin 2FA Code (SystemAdmin only)
-            </label>
-            <input
-                id="two_fa_code"
-                type="text"
-                name="two_fa_code"
-                style="width: 100%;"
-            />
-        </div>
+    <div style="margin-bottom: 18px;">
+      <label for="two_fa_code" style="display: block; font-weight: 600; margin-bottom: 6px;">
+        Admin 2FA Code (SystemAdmin only)
+      </label>
+      <input
+        id="two_fa_code"
+        type="text"
+        name="two_fa_code"
+        style="width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; background: var(--surface); color: var(--text);"
+      />
+    </div>
 
-        <div class="controls-row" style="margin-top: 0;">
-            <button type="submit" class="btn btn-primary">Login</button>
-        </div>
-    </form>
+    <div class="controls-row" style="margin-top: 0;">
+      <button type="submit" class="btn btn-primary">Login</button>
+    </div>
+  </form>
 </section>
 {% endblock %}

@@ -1,45 +1,75 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}Academic Course & Schedule Planner{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Academic Course & Schedule Planner{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <script>
+    (function () {
+      if (localStorage.getItem("theme") === "dark") {
+        document.documentElement.classList.add("dark-init");
+      }
+    })();
+  </script>
 </head>
 <body>
-    <header class="navbar">
-        <div class="nav-brand">Academic Course & Schedule Planner</div>
-        <nav class="nav-links">
-            {% set role = session.get('role') %}
-            {% if session.get('user_id') %}
-                <a href="/catalog" class="{% if request.path == '/catalog' %}active{% endif %}">Catalog</a>
-                {% if role == 'Student' %}
-                    <a href="/timetable" class="{% if request.path == '/timetable' %}active{% endif %}">Timetable</a>
-                    <a href="/gpa" class="{% if request.path == '/gpa' %}active{% endif %}">GPA & Degree Audit</a>
-                {% elif role == 'AcademicAdvisor' %}
-                    <a href="/advisor" class="{% if request.path == '/advisor' %}active{% endif %}">Advisor Review</a>
-                {% elif role == 'SystemAdmin' %}
-                    <a href="/admin" class="{% if request.path == '/admin' %}active{% endif %}">Admin Portal</a>
-                {% endif %}
-                <a href="/logout">Logout</a>
-            {% else %}
-                <a href="/catalog" class="{% if request.path == '/catalog' %}active{% endif %}">Catalog</a>
-                <a href="/login" class="{% if request.path == '/login' %}active{% endif %}">Login</a>
-            {% endif %}
-        </nav>
-    </header>
+  <header class="navbar">
+    <div class="nav-brand">Academic Course & Schedule Planner</div>
+    <nav class="nav-links">
+      {% set role = session.get('role') %}
+      {% if session.get('user_id') %}
+        <a href="/catalog" class="{% if request.path == '/catalog' %}active{% endif %}">Catalog</a>
+        {% if role == 'Student' %}
+          <a href="/timetable" class="{% if request.path == '/timetable' %}active{% endif %}">Timetable</a>
+          <a href="/gpa" class="{% if request.path == '/gpa' %}active{% endif %}">GPA & Degree Audit</a>
+        {% elif role == 'AcademicAdvisor' %}
+          <a href="/advisor" class="{% if request.path == '/advisor' %}active{% endif %}">Advisor Review</a>
+        {% elif role == 'SystemAdmin' %}
+          <a href="/admin" class="{% if request.path == '/admin' %}active{% endif %}">Admin Portal</a>
+        {% endif %}
+        <a href="/logout">Logout</a>
+      {% else %}
+        <a href="/catalog" class="{% if request.path == '/catalog' %}active{% endif %}">Catalog</a>
+        <a href="/login" class="{% if request.path == '/login' %}active{% endif %}">Login</a>
+      {% endif %}
+      <button type="button" id="global-theme-toggle" class="theme-toggle-btn" onclick="toggleGlobalTheme()">
+        Dark Mode
+      </button>
+    </nav>
+  </header>
 
-    <main class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <div class="flash {{ category }}">{{ message }}</div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
-        {% block content %}{% endblock %}
-    </main>
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-messages">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    function syncThemeButton() {
+      const btn = document.getElementById("global-theme-toggle");
+      if (!btn) return;
+      btn.textContent = document.body.classList.contains("dark") ? "Light Mode" : "Dark Mode";
+    }
+
+    function toggleGlobalTheme() {
+      const isDark = document.body.classList.toggle("dark");
+      document.documentElement.classList.toggle("dark-init", isDark);
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+      syncThemeButton();
+    }
+
+    if (localStorage.getItem("theme") === "dark") {
+      document.body.classList.add("dark");
+    }
+    syncThemeButton();
+  </script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import os
 import sys
-from flask import Flask, render_template, request, redirect, url_for, session
+from functools import wraps
+from flask import Flask, render_template, request, redirect, url_for, session, abort, jsonify
 
 SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SRC_DIR, ".."))
@@ -14,6 +15,31 @@ from src.controllers.track1_controller import AuthController, CatalogController
 from src.controllers.schedule_controller import schedule_bp
 from src.controllers.gpa_controller import gpa_bp
 from src.controllers.advisor_controller import advisor_bp
+
+
+def login_required(view_func):
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Authentication required"}), 401
+            return redirect(url_for("login"))
+        return view_func(*args, **kwargs)
+    return wrapper
+
+
+def roles_required(*allowed_roles):
+    def decorator(view_func):
+        @wraps(view_func)
+        @login_required
+        def wrapper(*args, **kwargs):
+            if session.get("role") not in allowed_roles:
+                if request.path.startswith("/api/"):
+                    return jsonify({"error": "Forbidden"}), 403
+                abort(403)
+            return view_func(*args, **kwargs)
+        return wrapper
+    return decorator
 
 
 def create_app():
@@ -69,6 +95,7 @@ def create_app():
         )
 
     @app.route("/admin")
+    @roles_required("SystemAdmin")
     def admin_home():
         return f"SystemAdmin Portal — {session.get('name', 'Guest')} | <a href='/catalog'>Catalog</a> | <a href='/logout'>Logout</a>"
 
