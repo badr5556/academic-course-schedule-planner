@@ -135,26 +135,44 @@
         <table class="admin-table">
           <thead>
             <tr>
-              <th>Course</th>
-              <th>Details</th>
+              <th>Code</th>
+              <th>Course Name</th>
+              <th>Credits</th>
             </tr>
           </thead>
           <tbody>
             {% for course in course_list %}
-              {% set c_map = course | dictsort if course is mapping else none %}
+              {% set c_keys = course.keys() if course is not mapping and course.keys is defined else [] %}
               <tr>
                 <td>
                   {% if course is mapping %}
-                    {{ course.get('code') or course.get('course_code') or course.get('courseCode') or course }}
+                    {{ course.get('courseCode') or course.get('code') or course.get('course_code') or '' }}
+                  {% elif 'courseCode' in c_keys %}
+                    {{ course['courseCode'] }}
+                  {% elif 'code' in c_keys %}
+                    {{ course['code'] }}
                   {% else %}
-                    {{ course.code if course.code is defined else (course.course_code if course.course_code is defined else course) }}
+                    {{ course.courseCode if course.courseCode is defined else '' }}
                   {% endif %}
                 </td>
                 <td>
                   {% if course is mapping %}
-                    {{ course.get('name') or course.get('title') or course.get('courseName') or '' }}
+                    {{ course.get('courseName') or course.get('name') or course.get('title') or '' }}
+                  {% elif 'courseName' in c_keys %}
+                    {{ course['courseName'] }}
+                  {% elif 'name' in c_keys %}
+                    {{ course['name'] }}
                   {% else %}
-                    {{ course.name if course.name is defined else (course.title if course.title is defined else '') }}
+                    {{ course.courseName if course.courseName is defined else '' }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if course is mapping %}
+                    {{ course.get('credits') if course.get('credits') is not none else '' }}
+                  {% elif 'credits' in c_keys %}
+                    {{ course['credits'] }}
+                  {% else %}
+                    {{ course.credits if course.credits is defined else '' }}
                   {% endif %}
                 </td>
               </tr>
@@ -175,37 +193,65 @@
           <thead>
             <tr>
               <th>Section</th>
-              <th>Schedule / Room</th>
+              <th>Course</th>
+              <th>Schedule</th>
+              <th>Room</th>
+              <th>Instructor</th>
+              <th>Enrollment</th>
             </tr>
           </thead>
           <tbody>
             {% for sec in section_list %}
-              {% set sec_dict = sec if sec is mapping else {} %}
+              {% set s_keys = sec.keys() if sec is not mapping and sec.keys is defined else [] %}
               <tr>
                 <td>
                   {% if sec is mapping %}
-                    {{ sec.get('section_id') or sec.get('sectionId') or sec.get('id') or sec.get('course_code') or '' }}
+                    {{ sec.get('sectionId') or sec.get('section_id') or sec.get('id') or '' }}
+                  {% elif 'sectionId' in s_keys %}
+                    {{ sec['sectionId'] }}
+                  {% elif 'section_id' in s_keys %}
+                    {{ sec['section_id'] }}
                   {% else %}
-                    {% set row_keys = sec.keys() if sec.keys is defined else [] %}
-                    {% if 'section_id' in row_keys %}
-                      {{ sec['section_id'] }}
-                    {% elif 'id' in row_keys %}
-                      {{ sec['id'] }}
-                    {% elif 'course_code' in row_keys %}
-                      {{ sec['course_code'] }}
-                    {% else %}
-                      {{ sec.section_id if sec.section_id is defined else (sec.id if sec.id is defined else 'Section') }}
-                    {% endif %}
+                    {{ sec.sectionId if sec.sectionId is defined else '' }}
                   {% endif %}
                 </td>
                 <td>
                   {% if sec is mapping %}
-                    {{ sec.get('days') or '' }} {{ sec.get('time_slot') or sec.get('timeSlot') or '' }} {{ sec.get('room') or '' }}
+                    {{ sec.get('courseCode') or sec.get('course_code') or '' }}
+                  {% elif 'courseCode' in s_keys %}
+                    {{ sec['courseCode'] }}
                   {% else %}
-                    {% set row_keys = sec.keys() if sec.keys is defined else [] %}
-                    {{ sec['days'] if 'days' in row_keys else '' }}
-                    {{ sec['time_slot'] if 'time_slot' in row_keys else (sec['timeSlot'] if 'timeSlot' in row_keys else '') }}
-                    {{ sec['room'] if 'room' in row_keys else '' }}
+                    {{ sec.courseCode if sec.courseCode is defined else '' }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('days') or '' }} {{ sec.get('timeSlot') or sec.get('time_slot') or '' }}
+                  {% else %}
+                    {{ sec['days'] if 'days' in s_keys else '' }}
+                    {{ sec['timeSlot'] if 'timeSlot' in s_keys else (sec['time_slot'] if 'time_slot' in s_keys else '') }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('room') or '' }}
+                  {% else %}
+                    {{ sec['room'] if 'room' in s_keys else '' }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('instructor') or '' }}
+                  {% else %}
+                    {{ sec['instructor'] if 'instructor' in s_keys else '' }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if sec is mapping %}
+                    {{ sec.get('enrolledCount', '') }} / {{ sec.get('capacity', '') }}
+                  {% else %}
+                    {{ sec['enrolledCount'] if 'enrolledCount' in s_keys else '' }} /
+                    {{ sec['capacity'] if 'capacity' in s_keys else '' }}
                   {% endif %}
                 </td>
               </tr>
