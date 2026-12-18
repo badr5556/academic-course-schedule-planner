@@ -15,6 +15,7 @@ from src.controllers.track1_controller import AuthController, CatalogController
 from src.controllers.schedule_controller import schedule_bp
 from src.controllers.gpa_controller import gpa_bp
 from src.controllers.advisor_controller import advisor_bp
+from src.controllers.admin_controller import register_admin_routes
 
 
 def login_required(view_func):
@@ -108,18 +109,7 @@ def create_app():
             role=session.get("role"),
         )
 
-    @app.route("/admin")
-    @roles_required("SystemAdmin")
-    def admin_home():
-        courses = CatalogController.search_courses({})
-        sections = _load_admin_sections()
-        return render_template(
-            "admin.html",
-            courses=courses,
-            sections=sections,
-            user_name=session.get("name"),
-            role=session.get("role"),
-        )
+    register_admin_routes(app)
 
     return app
 
