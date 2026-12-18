@@ -31,6 +31,11 @@ class TestScheduleTrack2(unittest.TestCase):
 
         app.config["TESTING"] = True
         self.client = app.test_client()
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = "USR-STU-01"
+            sess["name"] = "Youssef Ahmed"
+            sess["role"] = "Student"
+            sess["studentId"] = "202400101"
 
     def tearDown(self):
         db_module.DB_PATH = self.original_db_path
