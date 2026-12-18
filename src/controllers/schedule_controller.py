@@ -124,6 +124,12 @@ def validate_add_section(conn, student, current_sections, target_section):
         if sec["sectionId"] == target_section["sectionId"]:
             return False, f"Section {target_section['sectionId']} is already in your schedule."
 
+    if target_section["enrolledCount"] >= target_section["capacity"]:
+        return (
+            False,
+            f"Section {target_section['sectionId']} is full ({target_section['enrolledCount']}/{target_section['capacity']}). Click 'Join Waitlist' instead.",
+        )
+
     target_type = get_section_type(target_section["sectionId"])
     for sec in current_sections:
         if (
@@ -134,12 +140,6 @@ def validate_add_section(conn, student, current_sections, target_section):
                 False,
                 f"You already registered a {target_type} section ({sec['sectionId']}) for {target_section['courseCode']}.",
             )
-
-    if target_section["enrolledCount"] >= target_section["capacity"]:
-        return (
-            False,
-            f"Section {target_section['sectionId']} is full ({target_section['enrolledCount']}/{target_section['capacity']}). Click 'Join Waitlist' instead.",
-        )
 
     existing_codes = {sec["courseCode"] for sec in current_sections}
     current_credits = compute_schedule_credits(current_sections)

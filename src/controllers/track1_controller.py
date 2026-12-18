@@ -1,8 +1,9 @@
+import os
 from flask import session, redirect, url_for
 from src.database.db import get_db_connection
 from src.models.track1_models import User, Course
 
-ADMIN_2FA_CODE = "246810"
+ADMIN_2FA_CODE = os.environ.get("ADMIN_2FA_CODE", "246810")
 MAX_FAILED_ATTEMPTS = 3
 
 
