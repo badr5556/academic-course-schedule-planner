@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, session, redirect, url_for, abort
+from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, abort
 from src.database.db import get_db_connection
 from src.models.user import Student
 
@@ -152,3 +152,61 @@ def gpa_view():
         data=data,
         grade_options=list(GRADE_POINTS.keys()),
     )
+@gpa_bp.route("/api/gpa/simulate", methods=["POST"])
+def simulate_gpa():
+    if not session.get("user_id"):
+        return jsonify({"error": "Authentication required"}), 401
+    if session.get("role") != "Student":
+        return jsonify({"error": "Forbidden"}), 403
+
+    student_id = session.get("studentId")
+    if not student_id:
+        return jsonify({"error": "Forbidden"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    requested_student_id = payload.get("student_id")
+    if requested_student_id and str(requested_student_id) != str(student_id):
+        return jsonify({"error": "Forbidden"}), 403
+
+    planned_courses = payload.get("planned_courses", [])
+    data = _compute_gpa_and_audit(student_id)
+    if not data:
+        return jsonify({"error": "Student not found"}), 404
+
+    term_points = 0.0
+    term_credits = 0
+    for item in planned_courses:
+        grade = str(item.get("grade", "")).strip().upper()
+        try:
+            credits = int(item.get("credits", 0))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid credits value"}), 400
+        pts = GRADE_POINTS.get(grade)
+        if pts is None:
+            return jsonify({"error": f"Invalid grade: {grade}"}), 400
+        if credits > 0:
+            term_points += pts * credits
+            term_credits += credits
+
+    term_gpa = round(term_points / term_credits, 2) if term_credits > 0 else 0.0
+
+    prev_credits = data["completed_credits"]
+    prev_points = (
+        data["total_quality_points"]
+        if data["total_quality_points"] > 0
+        else data["current_cgpa"] * prev_credits
+    )
+
+    new_total_credits = prev_credits + term_credits
+    projected_cgpa = (
+        round((prev_points + term_points) / new_total_credits, 2)
+        if new_total_credits > 0
+        else 0.0
+    )
+
+    return jsonify({
+        "termGpa": term_gpa,
+        "termCredits": term_credits,
+        "projectedCgpa": projected_cgpa,
+        "projectedTotalCredits": new_total_credits,
+    })
