@@ -84,6 +84,13 @@ def test_advisor_model_decisions():
 
 # 6. Controller Route Test: GPA & Degree Audit View (FR-07)
 def test_gpa_page_loads(client):
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["user_id"] = "USR-STU-01"
+        sess["name"] = "Youssef Ahmed"
+        sess["role"] = "Student"
+        sess["studentId"] = "202400101"
+
     response = client.get("/gpa")
     assert response.status_code == 200
     assert b"GPA Calculator" in response.data
@@ -92,6 +99,13 @@ def test_gpa_page_loads(client):
 
 # 7. Controller API Test: What-If GPA Simulator (FR-06)
 def test_gpa_simulator_api(client):
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["user_id"] = "USR-STU-01"
+        sess["name"] = "Youssef Ahmed"
+        sess["role"] = "Student"
+        sess["studentId"] = "202400101"
+
     response = client.post(
         "/api/gpa/simulate",
         json={
@@ -111,6 +125,13 @@ def test_gpa_simulator_api(client):
 
 # 8. Controller Route & API Test: Advisor Review (FR-11)
 def test_advisor_review_workflow(client):
+    with client.session_transaction() as sess:
+        sess.clear()
+        sess["user_id"] = "USR-ADV-01"
+        sess["name"] = "Dr. Mayada Mansour Ali"
+        sess["role"] = "AcademicAdvisor"
+        sess["advisorId"] = "ADV-01"
+
     page = client.get("/advisor")
     assert page.status_code == 200
     assert b"Dr. Mayada Mansour Ali" in page.data
