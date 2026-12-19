@@ -1,6 +1,8 @@
 import re
-from flask import render_template, request, redirect, url_for, flash, session, abort
-from src.database.db import get_db_connection
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort
+from src.repositories.course_repository import CourseRepository
+
+course_repo = CourseRepository()
 
 
 class AdminController:
@@ -35,8 +37,8 @@ class AdminController:
         if a.lower() == b.lower():
             return True
 
-        parts_a = re.split(r"\s*[-–]\s*", a)
-        parts_b = re.split(r"\s*[-–]\s*", b)
+        parts_a = re.split(r"\s*[-\u2013]\s*", a)
+        parts_b = re.split(r"\s*[-\u2013]\s*", b)
         if len(parts_a) == 2 and len(parts_b) == 2:
             start_a, end_a = cls._to_minutes(parts_a[0]), cls._to_minutes(parts_a[1])
             start_b, end_b = cls._to_minutes(parts_b[0]), cls._to_minutes(parts_b[1])
@@ -48,13 +50,7 @@ class AdminController:
     def check_section_conflicts(cls, days, time_slot, room, instructor, exclude_section_id=None):
         """Prevent instructor double-booking and room time clashes."""
         new_days = cls._parse_days(days)
-        conn = get_db_connection()
-        try:
-            rows = conn.execute(
-                "SELECT sectionId, courseCode, days, timeSlot, room, instructor FROM COURSE_SECTIONS"
-            ).fetchall()
-        finally:
-            conn.close()
+        rows = course_repo.get_sections_for_conflict_check()
 
         for row in rows:
             if exclude_section_id and row["sectionId"] == exclude_section_id:
@@ -84,21 +80,9 @@ class AdminController:
     @staticmethod
     def get_catalog_overview():
         """Fetch all courses and sections for the admin dashboard."""
-        conn = get_db_connection()
-        try:
-            courses = conn.execute(
-                "SELECT courseCode, courseName, credits FROM COURSES ORDER BY courseCode"
-            ).fetchall()
-            sections = conn.execute(
-                """
-                SELECT sectionId, courseCode, days, timeSlot, room, instructor, capacity, enrolledCount
-                FROM COURSE_SECTIONS
-                ORDER BY courseCode, sectionId
-                """
-            ).fetchall()
-            return courses, sections
-        finally:
-            conn.close()
+        courses = course_repo.get_all_courses()
+        sections = course_repo.get_all_sections()
+        return courses, sections
 
     @staticmethod
     def add_course(course_code, course_name, credits):
@@ -114,41 +98,22 @@ class AdminController:
         if credits_val < 1 or credits_val > 6:
             return False, "Credits must be between 1 and 6."
 
-        conn = get_db_connection()
-        try:
-            existing = conn.execute(
-                "SELECT 1 FROM COURSES WHERE courseCode = ?", (code,)
-            ).fetchone()
-            if existing:
-                return False, f"Course {code} already exists."
+        if course_repo.course_exists(code):
+            return False, f"Course {code} already exists."
 
-            conn.execute(
-                "INSERT INTO COURSES (courseCode, courseName, credits) VALUES (?, ?, ?)",
-                (code, name, credits_val),
-            )
-            conn.commit()
-            return True, f"Course {code} ({name}) added successfully."
-        finally:
-            conn.close()
+        course_repo.add_course(code, name, credits_val)
+        return True, f"Course {code} ({name}) added successfully."
 
     @staticmethod
     def delete_course(course_code):
         code = (course_code or "").strip().upper()
-        conn = get_db_connection()
-        try:
-            in_records = conn.execute(
-                "SELECT 1 FROM ACADEMIC_RECORDS WHERE courseCode = ? LIMIT 1", (code,)
-            ).fetchone()
-            if in_records:
-                return False, f"Cannot delete {code}: it is referenced in student academic records."
+        if course_repo.is_course_in_academic_records(code):
+            return False, f"Cannot delete {code}: it is referenced in student academic records."
 
-            cur = conn.execute("DELETE FROM COURSES WHERE courseCode = ?", (code,))
-            conn.commit()
-            if cur.rowcount == 0:
-                return False, f"Course {code} not found."
-            return True, f"Course {code} deleted successfully."
-        finally:
-            conn.close()
+        deleted = course_repo.delete_course(code)
+        if deleted == 0:
+            return False, f"Course {code} not found."
+        return True, f"Course {code} deleted successfully."
 
     @classmethod
     def add_section(cls, section_id, course_code, days, time_slot, room, instructor, capacity):
@@ -173,48 +138,23 @@ class AdminController:
         if conflict:
             return False, conflict
 
-        conn = get_db_connection()
-        try:
-            course_exists = conn.execute(
-                "SELECT 1 FROM COURSES WHERE courseCode = ?", (code,)
-            ).fetchone()
-            if not course_exists:
-                return False, f"Course {code} does not exist. Add the course first."
+        if not course_repo.course_exists(code):
+            return False, f"Course {code} does not exist. Add the course first."
 
-            sec_exists = conn.execute(
-                "SELECT 1 FROM COURSE_SECTIONS WHERE sectionId = ?", (sec_id,)
-            ).fetchone()
-            if sec_exists:
-                return False, f"Section {sec_id} already exists."
+        if course_repo.section_exists(sec_id):
+            return False, f"Section {sec_id} already exists."
 
-            conn.execute(
-                """
-                INSERT INTO COURSE_SECTIONS
-                    (sectionId, courseCode, days, timeSlot, room, instructor, capacity, enrolledCount)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-                """,
-                (sec_id, code, days_val, slot_val, room_val, inst_val, cap_val),
-            )
-            conn.commit()
-            return True, f"Section {sec_id} added successfully."
-        finally:
-            conn.close()
+        course_repo.add_section(sec_id, code, days_val, slot_val, room_val, inst_val, cap_val)
+        return True, f"Section {sec_id} added successfully."
 
     @staticmethod
     def delete_section(section_id):
         sec_id = (section_id or "").strip().upper()
-        conn = get_db_connection()
-        try:
-            cur = conn.execute("DELETE FROM COURSE_SECTIONS WHERE sectionId = ?", (sec_id,))
-            conn.commit()
-            if cur.rowcount == 0:
-                return False, f"Section {sec_id} not found."
-            return True, f"Section {sec_id} deleted successfully."
-        finally:
-            conn.close()
+        deleted = course_repo.delete_section(sec_id)
+        if deleted == 0:
+            return False, f"Section {sec_id} not found."
+        return True, f"Section {sec_id} deleted successfully."
 
-
-from flask import Blueprint
 
 admin_bp = Blueprint("admin", __name__)
 
