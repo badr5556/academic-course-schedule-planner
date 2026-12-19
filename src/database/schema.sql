@@ -1,12 +1,14 @@
 -- ============================================================================
 -- Academic Course & Schedule Planner (CSAI 203 - Phase 4 & Bonus)
--- Relational Database Schema (3NF) - 13 Tables (11 Core + 2 Bonus)
+-- Relational Database Schema (3NF) - 15 Tables (11 Core + 4 Bonus)
 -- Strictly aligned with PHASE 3 & CSAI 202 SQL DDL Standards
 -- ============================================================================
 
 PRAGMA foreign_keys = ON;
 
 -- Drop tables in reverse dependency order for clean re-initialization
+DROP TABLE IF EXISTS NOTIFICATIONS;
+DROP TABLE IF EXISTS AUDIT_LOGS;
 DROP TABLE IF EXISTS ADVISOR_REASSIGNMENT_LOG;
 DROP TABLE IF EXISTS EXCEPTION_REQUESTS;
 DROP TABLE IF EXISTS WAITLIST_ENTRIES;
@@ -196,3 +198,42 @@ CREATE TABLE ADVISOR_REASSIGNMENT_LOG (
     FOREIGN KEY (newAdvisorId) REFERENCES ACADEMIC_ADVISORS(advisorId),
     FOREIGN KEY (reassignedBy) REFERENCES USERS(userId)
 );
+
+-- 14. AUDIT_LOGS Table (Bonus FR-26)
+CREATE TABLE AUDIT_LOGS (
+    logId       VARCHAR(36)  NOT NULL,
+    timestamp   DATETIME     NOT NULL,
+    action      VARCHAR(60)  NOT NULL,
+    status      VARCHAR(20)  NOT NULL CHECK (status IN ('SUCCESS', 'FAILURE', 'DENIED', 'CHALLENGE')),
+    actorUserId VARCHAR(36),
+    actorEmail  VARCHAR(120),
+    actorRole   VARCHAR(30),
+    httpMethod  VARCHAR(10)  NOT NULL,
+    path        VARCHAR(255) NOT NULL,
+    statusCode  INT          NOT NULL,
+    ipAddress   VARCHAR(45),
+    details     TEXT,
+    PRIMARY KEY (logId)
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON AUDIT_LOGS(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON AUDIT_LOGS(action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_status ON AUDIT_LOGS(status);
+
+-- 15. NOTIFICATIONS Table (Bonus FR-29)
+CREATE TABLE NOTIFICATIONS (
+    notificationId  VARCHAR(36)  NOT NULL,
+    userId          VARCHAR(36)  NOT NULL,
+    category        VARCHAR(30)  NOT NULL CHECK (category IN ('Schedule', 'Exception', 'Waitlist', 'Deadline', 'Advisor', 'System')),
+    title           VARCHAR(120) NOT NULL,
+    message         TEXT         NOT NULL,
+    relatedEntityId VARCHAR(36),
+    isRead          INT          NOT NULL DEFAULT 0 CHECK (isRead IN (0, 1)),
+    createdAt       DATETIME     NOT NULL,
+    readAt          DATETIME,
+    PRIMARY KEY (notificationId),
+    FOREIGN KEY (userId) REFERENCES USERS(userId)
+        ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON NOTIFICATIONS(userId, isRead, createdAt DESC);
