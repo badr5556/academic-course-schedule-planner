@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exception &amp; Override Requests (FR-27)</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <style>
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    .nav { display: flex; gap: 14px; align-items: center; background: #1e293b; color: #fff; padding: 12px 20px; }
+    .nav a { color: #cbd5e1; text-decoration: none; font-weight: 600; }
+    .nav a:hover { color: #fff; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.82rem; font-weight: 600; }
+    .badge-Pending { background: #fef3c7; color: #92400e; }
+    .badge-Approved { background: #dcfce7; color: #166534; }
+    .badge-Rejected { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; vertical-align: top; }
+    .alert-ok { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .alert-err { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-approve { background: #16a34a; color: #fff; }
+    .btn-reject { background: #dc2626; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <strong>Academic Planner</strong>
+    <a href="/catalog">Catalog</a>
+    <a href="/exceptions">Exceptions (FR-27)</a>
+    {% if role in ['SystemAdmin', 'AcademicAdvisor'] %}
+      <a href="/admin/advisors/workload">Advisor Workload (FR-28)</a>
+    {% endif %}
+    {% if role == 'SystemAdmin' %}
+      <a href="/admin">Admin</a>
+      <a href="/analytics">Analytics</a>
+    {% endif %}
+    <span style="margin-left:auto;">{{ user_name }} ({{ role }})</span>
+    <a href="/logout">Logout</a>
+  </div>
+
+  <div class="wrap">
+    <h1>Schedule Exception &amp; Override Requests (FR-27)</h1>
+    {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
+    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+
+    {% if role == 'Student' %}
+    <div class="card">
+      <h2>Submit New Exception Request</h2>
+      <form method="POST" action="/exceptions/submit">
+        <div class="form-grid">
+          <div>
+            <label>Request Type</label>
+            <select name="request_type" required>
+              <option value="CreditOverload">Credit Overload (&gt;18 credits)</option>
+              <option value="PrerequisiteWaiver">Prerequisite Waiver</option>
+              <option value="ClosedSectionOverride">Closed Section Capacity Override</option>
+            </select>
+          </div>
+          <div>
+            <label>Course (for Waiver / Override)</label>
+            <select name="course_code">
+              <option value="">-- Optional / N/A --</option>
+              {% for c in courses %}
+                <option value="{{ c.courseCode }}">{{ c.courseCode }} - {{ c.courseName }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Requested Credits (for Overload)</label>
+            <input type="number" name="requested_credits" min="19" max="24" placeholder="e.g. 21" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Justification Reason</label>
+          <textarea name="reason" rows="3" required placeholder="Explain why this exception is needed..."></textarea>
+        </div>
+        <div style="margin-top:12px;">
+          <button type="submit" class="btn-primary">Submit Request</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Requests Queue</h2>
+      {% if not requests_list %}
+        <p>No exception requests found.</p>
+      {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Student</th>
+            <th>Type / Target</th>
+            <th>Strategy Assessment</th>
+            <th>Status</th>
+            {% if role in ['AcademicAdvisor', 'SystemAdmin'] %}<th>Decision</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in requests_list %}
+          <tr>
+            <td><strong>{{ r.requestId }}</strong><br /><small>{{ r.createdAt }}</small></td>
+            <td>{{ r.studentName }} ({{ r.studentId }})</td>
+            <td>
+              <strong>{{ r.requestType }}</strong><br />
+              {% if r.courseCode %}Course: {{ r.courseCode }}<br />{% endif %}
+              {% if r.requestedCredits %}Credits: {{ r.requestedCredits }}<br />{% endif %}
+              <small>{{ r.reason }}</small>
+            </td>
+            <td>
+              <code>{{ r.strategyUsed }}</code><br />
+              <small>{{ r.strategySummary }}</small>
+            </td>
+            <td>
+              <span class="badge badge-{{ r.status }}">{{ r.status }}</span>
+              {% if r.decisionNote %}<br /><small>Note: {{ r.decisionNote }}</small>{% endif %}
+            </td>
+            {% if role in ['AcademicAdvisor', 'SystemAdmin'] %}
+            <td>
+              {% if r.status == 'Pending' %}
+              <form method="POST" action="/exceptions/{{ r.requestId }}/decide">
+                <input type="text" name="decision_note" placeholder="Decision reason..." required style="margin-bottom:6px;" />
+                <button type="submit" name="decision" value="Approved" class="btn-approve">Approve</button>
+                <button type="submit" name="decision" value="Rejected" class="btn-reject">Reject</button>
+              </form>
+              {% else %}
+                <small>Decided by {{ r.decidedByName or r.decidedBy }}</small>
+              {% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

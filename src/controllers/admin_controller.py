@@ -214,68 +214,82 @@ class AdminController:
             conn.close()
 
 
+from flask import Blueprint
+
+admin_bp = Blueprint("admin", __name__)
+
+
 def _require_admin():
     """Enforce authentication and SystemAdmin role."""
     if not session.get("user_id"):
-        return redirect(url_for("login"))
+        return redirect(url_for("auth.login"))
     if session.get("role") != "SystemAdmin":
         abort(403)
     return None
 
 
+@admin_bp.route("/admin", methods=["GET"])
+def admin_home():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    courses, sections = AdminController.get_catalog_overview()
+    return render_template("admin.html", courses=courses, sections=sections)
+
+
+@admin_bp.route("/admin/courses/add", methods=["POST"])
+def admin_add_course():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    ok, msg = AdminController.add_course(
+        request.form.get("courseCode"),
+        request.form.get("courseName"),
+        request.form.get("credits"),
+    )
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("admin.admin_home"))
+
+
+@admin_bp.route("/admin/courses/delete", methods=["POST"])
+def admin_delete_course():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    ok, msg = AdminController.delete_course(request.form.get("courseCode"))
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("admin.admin_home"))
+
+
+@admin_bp.route("/admin/sections/add", methods=["POST"])
+def admin_add_section():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    ok, msg = AdminController.add_section(
+        request.form.get("sectionId"),
+        request.form.get("courseCode"),
+        request.form.get("days"),
+        request.form.get("timeSlot"),
+        request.form.get("room"),
+        request.form.get("instructor"),
+        request.form.get("capacity"),
+    )
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("admin.admin_home"))
+
+
+@admin_bp.route("/admin/sections/delete", methods=["POST"])
+def admin_delete_section():
+    guard = _require_admin()
+    if guard is not None:
+        return guard
+    ok, msg = AdminController.delete_section(request.form.get("sectionId"))
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("admin.admin_home"))
+
+
 def register_admin_routes(app):
-    @app.route("/admin", methods=["GET"])
-    def admin_home():
-        guard = _require_admin()
-        if guard is not None:
-            return guard
-        courses, sections = AdminController.get_catalog_overview()
-        return render_template("admin.html", courses=courses, sections=sections)
-
-    @app.route("/admin/courses/add", methods=["POST"])
-    def admin_add_course():
-        guard = _require_admin()
-        if guard is not None:
-            return guard
-        ok, msg = AdminController.add_course(
-            request.form.get("courseCode"),
-            request.form.get("courseName"),
-            request.form.get("credits"),
-        )
-        flash(msg, "success" if ok else "error")
-        return redirect(url_for("admin_home"))
-
-    @app.route("/admin/courses/delete", methods=["POST"])
-    def admin_delete_course():
-        guard = _require_admin()
-        if guard is not None:
-            return guard
-        ok, msg = AdminController.delete_course(request.form.get("courseCode"))
-        flash(msg, "success" if ok else "error")
-        return redirect(url_for("admin_home"))
-
-    @app.route("/admin/sections/add", methods=["POST"])
-    def admin_add_section():
-        guard = _require_admin()
-        if guard is not None:
-            return guard
-        ok, msg = AdminController.add_section(
-            request.form.get("sectionId"),
-            request.form.get("courseCode"),
-            request.form.get("days"),
-            request.form.get("timeSlot"),
-            request.form.get("room"),
-            request.form.get("instructor"),
-            request.form.get("capacity"),
-        )
-        flash(msg, "success" if ok else "error")
-        return redirect(url_for("admin_home"))
-
-    @app.route("/admin/sections/delete", methods=["POST"])
-    def admin_delete_section():
-        guard = _require_admin()
-        if guard is not None:
-            return guard
-        ok, msg = AdminController.delete_section(request.form.get("sectionId"))
-        flash(msg, "success" if ok else "error")
-        return redirect(url_for("admin_home"))
+    """Backwards-compatible helper that registers the admin Blueprint."""
+    if "admin" not in app.blueprints:
+        app.register_blueprint(admin_bp)
