@@ -12,6 +12,7 @@
       }
     })();
   </script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="navbar">
@@ -23,10 +24,20 @@
         {% if role == 'Student' %}
           <a href="/timetable" class="{% if request.path == '/timetable' %}active{% endif %}">Timetable</a>
           <a href="/gpa" class="{% if request.path == '/gpa' %}active{% endif %}">GPA & Degree Audit</a>
+          <a href="/exceptions" class="{% if request.path == '/exceptions' %}active{% endif %}">Exceptions</a>
+          <a href="/notifications" class="{% if request.path == '/notifications' %}active{% endif %}">Notifications</a>
         {% elif role == 'AcademicAdvisor' %}
           <a href="/advisor" class="{% if request.path == '/advisor' %}active{% endif %}">Advisor Review</a>
+          <a href="/exceptions" class="{% if request.path == '/exceptions' %}active{% endif %}">Exceptions</a>
+          <a href="/admin/advisors/workload" class="{% if request.path == '/admin/advisors/workload' %}active{% endif %}">Workload</a>
+          <a href="/notifications" class="{% if request.path == '/notifications' %}active{% endif %}">Notifications</a>
         {% elif role == 'SystemAdmin' %}
           <a href="/admin" class="{% if request.path == '/admin' %}active{% endif %}">Admin Portal</a>
+          <a href="/admin/analytics" class="{% if request.path == '/admin/analytics' %}active{% endif %}">Analytics</a>
+          <a href="/admin/advisors/workload" class="{% if request.path == '/admin/advisors/workload' %}active{% endif %}">Workload</a>
+          <a href="/admin/audit-logs" class="{% if request.path == '/admin/audit-logs' %}active{% endif %}">Audit Logs</a>
+          <a href="/exceptions" class="{% if request.path == '/exceptions' %}active{% endif %}">Exceptions</a>
+          <a href="/notifications" class="{% if request.path == '/notifications' %}active{% endif %}">Notifications</a>
         {% endif %}
         <a href="/logout">Logout</a>
       {% else %}
@@ -71,5 +82,6 @@
     }
     syncThemeButton();
   </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,96 +1,312 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Exception &amp; Override Requests (FR-27)</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
-  <style>
-    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
-    .nav { display: flex; gap: 14px; align-items: center; background: #1e293b; color: #fff; padding: 12px 20px; }
-    .nav a { color: #cbd5e1; text-decoration: none; font-weight: 600; }
-    .nav a:hover { color: #fff; }
-    .badge { padding: 4px 10px; border-radius: 12px; font-size: 0.82rem; font-weight: 600; }
-    .badge-Pending { background: #fef3c7; color: #92400e; }
-    .badge-Approved { background: #dcfce7; color: #166534; }
-    .badge-Rejected { background: #fee2e2; color: #991b1b; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; vertical-align: top; }
-    .alert-ok { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
-    .alert-err { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
-    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-approve { background: #16a34a; color: #fff; }
-    .btn-reject { background: #dc2626; color: #fff; }
-  </style>
-</head>
-<body>
-  <div class="nav">
-    <strong>Academic Planner</strong>
-    <a href="/catalog">Catalog</a>
-    <a href="/exceptions">Exceptions (FR-27)</a>
-    {% if role in ['SystemAdmin', 'AcademicAdvisor'] %}
-      <a href="/admin/advisors/workload">Advisor Workload (FR-28)</a>
-    {% endif %}
-    {% if role == 'SystemAdmin' %}
-      <a href="/admin">Admin</a>
-      <a href="/analytics">Analytics</a>
-    {% endif %}
-    <span style="margin-left:auto;">{{ user_name }} ({{ role }})</span>
-    <a href="/logout">Logout</a>
+{% extends "base.html" %}
+
+{% block title %}Exception &amp; Override Requests (FR-27){% endblock %}
+
+{% block head %}
+<style>
+  .exceptions-wrap {
+    --ex-card: var(--surface, #ffffff);
+    --ex-text: var(--text, #1e293b);
+    --ex-muted: var(--muted, #64748b);
+    --ex-border: var(--border, #e2e8f0);
+    --ex-head: #f8fafc;
+    --ex-input-bg: #ffffff;
+    --ex-code-bg: #f1f5f9;
+    --ex-code-text: #0f172a;
+    --ex-primary: #2563eb;
+    --ex-primary-hover: #1d4ed8;
+    --ex-approve: #16a34a;
+    --ex-approve-hover: #15803d;
+    --ex-reject: #dc2626;
+    --ex-reject-hover: #b91c1c;
+    --ex-pill-bg: #dbeafe;
+    --ex-pill-text: #1e40af;
+    --ex-pending-bg: #fef3c7;
+    --ex-pending-text: #92400e;
+    --ex-ok-bg: #dcfce7;
+    --ex-ok-text: #166534;
+    --ex-err-bg: #fee2e2;
+    --ex-err-text: #991b1b;
+  }
+
+  body.dark .exceptions-wrap,
+  html.dark-init .exceptions-wrap {
+    --ex-card: #1e293b;
+    --ex-text: #f1f5f9;
+    --ex-muted: #94a3b8;
+    --ex-border: #334155;
+    --ex-head: #0f172a;
+    --ex-input-bg: #0f172a;
+    --ex-code-bg: #0f172a;
+    --ex-code-text: #cbd5e1;
+    --ex-pill-bg: rgba(59, 130, 246, 0.22);
+    --ex-pill-text: #93c5fd;
+    --ex-pending-bg: rgba(245, 158, 11, 0.22);
+    --ex-pending-text: #fcd34d;
+    --ex-ok-bg: rgba(34, 197, 94, 0.2);
+    --ex-ok-text: #86efac;
+    --ex-err-bg: rgba(239, 68, 68, 0.22);
+    --ex-err-text: #fca5a5;
+    color-scheme: dark;
+  }
+
+  .ex-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .ex-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--ex-text);
+  }
+
+  .ex-user-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--ex-pill-bg);
+    color: var(--ex-pill-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .exceptions-wrap .ex-card {
+    background: var(--ex-card);
+    border: 1px solid var(--ex-border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .exceptions-wrap .ex-card h2 {
+    margin: 0 0 14px;
+    font-size: 1.1rem;
+    color: var(--ex-text);
+  }
+
+  .exceptions-wrap .alert-ok {
+    background: var(--ex-ok-bg);
+    color: var(--ex-ok-text);
+    border: 1px solid var(--ex-ok-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .exceptions-wrap .alert-err {
+    background: var(--ex-err-bg);
+    color: var(--ex-err-text);
+    border: 1px solid var(--ex-err-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .exceptions-wrap .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+  }
+
+  .exceptions-wrap label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ex-muted);
+    margin-bottom: 5px;
+  }
+
+  .exceptions-wrap input,
+  .exceptions-wrap select,
+  .exceptions-wrap textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--ex-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: var(--ex-input-bg);
+    color: var(--ex-text);
+    font-size: 0.9rem;
+  }
+
+  .exceptions-wrap button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: #ffffff;
+  }
+
+  .exceptions-wrap .btn-primary {
+    background: var(--ex-primary);
+  }
+
+  .exceptions-wrap .btn-primary:hover {
+    background: var(--ex-primary-hover);
+  }
+
+  .exceptions-wrap .btn-approve {
+    background: var(--ex-approve);
+  }
+
+  .exceptions-wrap .btn-approve:hover {
+    background: var(--ex-approve-hover);
+  }
+
+  .exceptions-wrap .btn-reject {
+    background: var(--ex-reject);
+  }
+
+  .exceptions-wrap .btn-reject:hover {
+    background: var(--ex-reject-hover);
+  }
+
+  .exceptions-wrap .ex-decision-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .exceptions-wrap .table-wrap {
+    overflow-x: auto;
+  }
+
+  .exceptions-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+    font-size: 0.9rem;
+  }
+
+  .exceptions-wrap th,
+  .exceptions-wrap td {
+    border-bottom: 1px solid var(--ex-border);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+    color: var(--ex-text);
+  }
+
+  .exceptions-wrap th {
+    background: var(--ex-head);
+    color: var(--ex-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .exceptions-wrap small {
+    color: var(--ex-muted);
+  }
+
+  .exceptions-wrap code {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--ex-code-bg);
+    color: var(--ex-code-text);
+    font-family: Consolas, monospace;
+    font-size: 0.8rem;
+  }
+
+  .exceptions-wrap .badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-block;
+    text-transform: uppercase;
+  }
+
+  .exceptions-wrap .badge-Pending {
+    background: var(--ex-pending-bg);
+    color: var(--ex-pending-text);
+  }
+
+  .exceptions-wrap .badge-Approved {
+    background: var(--ex-ok-bg);
+    color: var(--ex-ok-text);
+  }
+
+  .exceptions-wrap .badge-Rejected {
+    background: var(--ex-err-bg);
+    color: var(--ex-err-text);
+  }
+
+  .exceptions-wrap .ex-empty {
+    color: var(--ex-muted);
+    margin: 4px 0 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="exceptions-wrap">
+  <div class="ex-header">
+    <h1>Schedule Exception &amp; Override Requests (FR-27)</h1>
+    <span class="ex-user-pill">{{ user_name }} ({{ role }})</span>
   </div>
 
-  <div class="wrap">
-    <h1>Schedule Exception &amp; Override Requests (FR-27)</h1>
-    {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
-    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+  {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
 
-    {% if role == 'Student' %}
-    <div class="card">
-      <h2>Submit New Exception Request</h2>
-      <form method="POST" action="/exceptions/submit">
-        <div class="form-grid">
-          <div>
-            <label>Request Type</label>
-            <select name="request_type" required>
-              <option value="CreditOverload">Credit Overload (&gt;18 credits)</option>
-              <option value="PrerequisiteWaiver">Prerequisite Waiver</option>
-              <option value="ClosedSectionOverride">Closed Section Capacity Override</option>
-            </select>
-          </div>
-          <div>
-            <label>Course (for Waiver / Override)</label>
-            <select name="course_code">
-              <option value="">-- Optional / N/A --</option>
-              {% for c in courses %}
-                <option value="{{ c.courseCode }}">{{ c.courseCode }} - {{ c.courseName }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div>
-            <label>Requested Credits (for Overload)</label>
-            <input type="number" name="requested_credits" min="19" max="24" placeholder="e.g. 21" />
-          </div>
+  {% if role == 'Student' %}
+  <div class="ex-card">
+    <h2>Submit New Exception Request</h2>
+    <form method="POST" action="/exceptions/submit">
+      <div class="form-grid">
+        <div>
+          <label for="ex-request-type">Request Type</label>
+          <select id="ex-request-type" name="request_type" required>
+            <option value="CreditOverload">Credit Overload (&gt;18 credits)</option>
+            <option value="PrerequisiteWaiver">Prerequisite Waiver</option>
+            <option value="ClosedSectionOverride">Closed Section Capacity Override</option>
+          </select>
         </div>
-        <div style="margin-top:12px;">
-          <label>Justification Reason</label>
-          <textarea name="reason" rows="3" required placeholder="Explain why this exception is needed..."></textarea>
+        <div>
+          <label for="ex-course-code">Course (for Waiver / Override)</label>
+          <select id="ex-course-code" name="course_code">
+            <option value="">-- Optional / N/A --</option>
+            {% for c in courses %}
+              <option value="{{ c.courseCode }}">{{ c.courseCode }} - {{ c.courseName }}</option>
+            {% endfor %}
+          </select>
         </div>
-        <div style="margin-top:12px;">
-          <button type="submit" class="btn-primary">Submit Request</button>
+        <div>
+          <label for="ex-requested-credits">Requested Credits (for Overload)</label>
+          <input id="ex-requested-credits" type="number" name="requested_credits" min="19" max="24" placeholder="e.g. 21" />
         </div>
-      </form>
-    </div>
-    {% endif %}
+      </div>
+      <div style="margin-top: 12px;">
+        <label for="ex-reason">Justification Reason</label>
+        <textarea id="ex-reason" name="reason" rows="3" required placeholder="Explain why this exception is needed..."></textarea>
+      </div>
+      <div style="margin-top: 12px;">
+        <button type="submit" class="btn-primary">Submit Request</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
 
-    <div class="card">
-      <h2>Requests Queue</h2>
-      {% if not requests_list %}
-        <p>No exception requests found.</p>
-      {% else %}
+  <div class="ex-card">
+    <h2>Requests Queue</h2>
+    {% if not requests_list %}
+      <p class="ex-empty">No exception requests found.</p>
+    {% else %}
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -125,9 +341,11 @@
             <td>
               {% if r.status == 'Pending' %}
               <form method="POST" action="/exceptions/{{ r.requestId }}/decide">
-                <input type="text" name="decision_note" placeholder="Decision reason..." required style="margin-bottom:6px;" />
-                <button type="submit" name="decision" value="Approved" class="btn-approve">Approve</button>
-                <button type="submit" name="decision" value="Rejected" class="btn-reject">Reject</button>
+                <input type="text" name="decision_note" placeholder="Decision reason..." required style="margin-bottom: 6px; min-width: 170px;" />
+                <div class="ex-decision-actions">
+                  <button type="submit" name="decision" value="Approved" class="btn-approve">Approve</button>
+                  <button type="submit" name="decision" value="Rejected" class="btn-reject">Reject</button>
+                </div>
               </form>
               {% else %}
                 <small>Decided by {{ r.decidedByName or r.decidedBy }}</small>
@@ -138,8 +356,8 @@
           {% endfor %}
         </tbody>
       </table>
-      {% endif %}
     </div>
+    {% endif %}
   </div>
-</body>
-</html>
+</div>
+{% endblock %}
