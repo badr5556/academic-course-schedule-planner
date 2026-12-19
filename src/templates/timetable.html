@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Weekly Timetable Builder{% endblock %}
 {% block content %}
+<!-- Page styles with light/dark theme variables for grid, conflict alerts, and catalog -->
 <style>
     :root { --cell-bg:#eff6ff; --cell-border:#bfdbfe; --conflict-bg:#fee2e2; --conflict-border:#dc2626; --warn-bg:#fef3c7; --warn-text:#92400e; --warn-border:#f59e0b; --info-bg:#eff6ff; --info-text:#1e40af; --info-border:#60a5fa; --prof-hl:#fefce8; }
     body.dark { --cell-bg:#172554; --cell-border:#1d4ed8; --conflict-bg:#450a0a; --conflict-border:#ef4444; --warn-bg:#451a03; --warn-text:#fde68a; --warn-border:#d97706; --info-bg:#172554; --info-text:#bfdbfe; --info-border:#2563eb; --prof-hl:#1e293b; }
@@ -37,10 +38,13 @@
     .empty-msg { padding:18px; text-align:center; color:var(--muted); font-size:14px; }
 </style>
 
+<!-- Header showing active student and academic year -->
 <div style="margin-bottom:16px;">
     <h1 style="margin:0;">Weekly Timetable Builder</h1>
     <p class="subtitle" style="margin:4px 0 0;">Active Student: <strong>{{ student.name }}</strong> ({{ student.studentId }}) | Year {{ student_year }}</p>
 </div>
+
+<!-- Status bar: student info, credits counter, PDF export, and advisor submission -->
 <div class="status-bar">
     <div>
         <strong>{{ student.name }}</strong> ({{ student.studentId }}) | Major: <strong>{{ student.major }}</strong> | Semester: <strong>{{ schedule.semester }}</strong> |
@@ -61,9 +65,12 @@
         <form method="POST" action="/schedule/submit"><button type="submit" class="btn btn-success">Submit to Advisor</button></form>
     </div>
 </div>
+
+<!-- Informational empty-schedule and non-blocking travel time notices -->
 {% if not current_sections %}<div class="notice-box notice-info">Your timetable is empty — add courses below (or drag &amp; drop them onto the grid) to enable PDF export.</div>{% endif %}
 {% if travel_warnings %}<div class="notice-box notice-warn"><strong>Travel Time Notice (Non-blocking):</strong><ul style="margin:6px 0 0 18px; padding:0;">{% for w in travel_warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
 
+<!-- Weekly timetable grid (Sat-Thu, 8:00 AM - 10:00 PM) with drop targets and conflict highlighting -->
 <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <h2 style="margin:0 0 12px;">Weekly Timetable Grid (Sat - Thu | 8:00 AM - 10:00 PM)</h2>
@@ -93,6 +100,7 @@
     </div>
 </div>
 
+<!-- Active waitlist entries table (shown only when the student is waitlisted) -->
 {% if waitlist_entries %}
 <div class="card">
     <h2>My Active Waitlist Entries</h2>
@@ -113,6 +121,7 @@
 </div>
 {% endif %}
 
+<!-- Filterable course catalog with prereq/coreq badges, drag handles, and action buttons -->
 <div class="card">
     <h2>Available Course Sections (Add to Schedule or Join Waitlist)</h2>
     <form method="GET" action="/timetable" class="filter-form">
@@ -168,11 +177,14 @@
     {% endif %}
 </div>
 
+<!-- Hidden POST form and drag-and-drop script to add eligible sections via the grid -->
 <form id="dnd-add-form" method="POST" action="/schedule/add" style="display:none;"><input type="hidden" name="section_id" id="dnd-section-id"></form>
 <script>
 (() => {
     const cells = document.querySelectorAll("td.drop-cell");
+    // Remove drag highlight classes from all grid cells.
     const clear = () => cells.forEach(c => c.classList.remove("drop-target-active", "drop-target-match"));
+    // Highlight matching day/time drop cells when dragging an eligible catalog row.
     document.querySelectorAll("tr.draggable-row").forEach(row => {
         row.addEventListener("dragstart", e => {
             const days = (row.dataset.days || "").replace(/\//g, ",").split(",").map(d => d.trim());
@@ -181,6 +193,7 @@
         });
         row.addEventListener("dragend", clear);
     });
+    // Submit the dropped section ID through the hidden add form.
     cells.forEach(c => {
         c.addEventListener("dragover", e => e.preventDefault());
         c.addEventListener("drop", e => {

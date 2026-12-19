@@ -18,6 +18,7 @@ PASSING_PREREQ_GRADES = {"A+", "A", "A-", "B+", "B", "B-", "C+", "C"}
 _SEC_SQL = "SELECT cs.*, c.courseName, c.credits FROM COURSE_SECTIONS cs JOIN COURSES c ON cs.courseCode = c.courseCode"
 
 
+# Verify active student session; redirect if logged out or return 403 for non-students.
 def _require_student_id():
     if not session.get("user_id"):
         return None, redirect(url_for("login"))
@@ -26,10 +27,12 @@ def _require_student_id():
     return session["studentId"], None
 
 
+# Fetch the student's profile joined with their display name from USERS.
 def _get_student(conn, student_id):
     return conn.execute("SELECT s.*, u.name FROM STUDENTS s JOIN USERS u ON s.userId = u.userId WHERE s.studentId = ?", (student_id,)).fetchone()
 
 
+# Fetch all course sections currently registered in the given schedule.
 def _get_schedule_sections(conn, schedule_id):
     return conn.execute(
         "SELECT cs.*, c.courseName, c.credits FROM SCHEDULE_SECTIONS ss "
@@ -39,30 +42,36 @@ def _get_schedule_sections(conn, schedule_id):
     ).fetchall()
 
 
+# Revert an Approved or Rejected schedule back to Draft after any modification.
 def _reset_if_decided(conn, schedule):
     if schedule["status"] in ("Approved", "Rejected"):
         conn.execute("UPDATE SCHEDULES SET status = 'Draft' WHERE scheduleId = ?", (schedule["scheduleId"],))
 
 
+# Sanitize text to Latin-1 so built-in FPDF Helvetica fonts do not crash.
 def _pdf_safe(val):
     return str("" if val is None else val).encode("latin-1", "replace").decode("latin-1")
 
 
+# Sanitize and truncate text with ellipsis to fit fixed PDF table columns.
 def _clip(val, limit):
     text = _pdf_safe(val).strip()
     return text if len(text) <= limit else text[: max(0, limit - 3)] + "..."
 
 
+# Extract the leading department prefix (e.g., 'CSAI') from a course code.
 def extract_department(code):
     m = re.match(r"^([A-Za-z]+)", (code or "").strip())
     return m.group(1).upper() if m else ""
 
 
+# Extract the course year level from the first digit in a course code.
 def extract_course_year(code):
     m = re.search(r"(\d)", (code or "").strip())
     return int(m.group(1)) if m else None
 
 
+# Compute the student's academic year (1-4) from semester or level.
 def get_student_year(student):
     keys = student.keys() if hasattr(student, "keys") else student
     if "semester" in keys and student["semester"] is not None:
@@ -70,15 +79,18 @@ def get_student_year(student):
     return int(student["level"]) if "level" in keys and student["level"] is not None else 1
 
 
+# Split a day string (comma- or slash-separated) into a clean list of days.
 def split_days(days_str):
     return [d.strip() for d in (days_str or "").replace("/", ",").split(",") if d.strip()]
 
 
+# Convert a 12-hour time string (e.g., '08:00 AM') into minutes since midnight.
 def parse_minutes(time_str):
     t = datetime.strptime(time_str.strip(), "%I:%M %p")
     return t.hour * 60 + t.minute
 
 
+# Parse a 'start - end' time slot string into a (start_min, end_min) tuple.
 def parse_time_range(time_slot):
     parts = time_slot.split("-")
     if len(parts) != 2:
@@ -89,16 +101,19 @@ def parse_time_range(time_slot):
         return None, None
 
 
+# Return True if two time slot ranges overlap in time.
 def times_overlap(a, b):
     s1, e1 = parse_time_range(a)
     s2, e2 = parse_time_range(b)
     return a.strip() == b.strip() if s1 is None or s2 is None else (s1 < e2 and s2 < e1)
 
 
+# Return True if two day strings share at least one common day.
 def days_overlap(a, b):
     return bool(set(split_days(a)) & set(split_days(b)))
 
 
+# Map a section's time slot to the closest 2-hour row on the timetable grid.
 def map_to_grid_slot(time_slot):
     if time_slot in TIME_SLOTS:
         return time_slot
@@ -106,15 +121,18 @@ def map_to_grid_slot(time_slot):
     return TIME_SLOTS[0] if s is None else TIME_SLOTS[max(0, min(len(TIME_SLOTS) - 1, (s - 480) // 120))]
 
 
+# Identify section type ('LEC', 'LAB', 'TUT', or 'OTHER') from its section ID.
 def get_section_type(section_id):
     u = section_id.upper()
     return next((k for k in ("LEC", "LAB", "TUT") if f"-{k}-" in u), "OTHER")
 
 
+# Return IDs of registered sections that conflict in day and time with the target.
 def find_clashing_section_ids(current, target):
     return [s["sectionId"] for s in current if s["sectionId"] != target["sectionId"] and days_overlap(s["days"], target["days"]) and times_overlap(s["timeSlot"], target["timeSlot"])]
 
 
+# Find all section IDs within a schedule that clash with each other.
 def find_internal_clashes(sections):
     return {
         sid for i, a in enumerate(sections) for b in sections[i + 1:]
@@ -123,6 +141,7 @@ def find_internal_clashes(sections):
     }
 
 
+# Detect consecutive classes in different rooms with 10 min or less between them.
 def find_travel_warnings(sections, max_gap_minutes=10):
     warnings = []
     for day in DAYS:
@@ -137,6 +156,7 @@ def find_travel_warnings(sections, max_gap_minutes=10):
     return warnings
 
 
+# Retrieve the student's active schedule or create a new Draft schedule.
 def get_or_create_schedule(conn, student_id, semester="Fall 2026"):
     row = conn.execute("SELECT * FROM SCHEDULES WHERE studentId = ? AND semester = ? AND status != 'Completed'", (student_id, semester)).fetchone()
     if row:
@@ -147,10 +167,12 @@ def get_or_create_schedule(conn, student_id, semester="Fall 2026"):
     return conn.execute("SELECT * FROM SCHEDULES WHERE scheduleId = ?", (new_id,)).fetchone()
 
 
+# Sum unique course credits in the schedule (avoids double-counting lec+lab).
 def compute_schedule_credits(sections):
     return sum({s["courseCode"]: s["credits"] for s in sections}.values())
 
 
+# Return course codes the student passed with grade C or higher.
 def get_passed_course_codes(conn, student_id):
     return {
         r["courseCode"] for r in conn.execute("SELECT courseCode, grade FROM ACADEMIC_RECORDS WHERE studentId = ?", (student_id,))
@@ -158,6 +180,7 @@ def get_passed_course_codes(conn, student_id):
     }
 
 
+# Enforce duplicate, capacity, credit limit, clash, year, lec, and prereq/coreq rules.
 def validate_add_section(conn, student, current, target):
     tid, tcode = target["sectionId"], target["courseCode"]
     if any(s["sectionId"] == tid for s in current):
@@ -191,6 +214,7 @@ def validate_add_section(conn, student, current, target):
     return True, ""
 
 
+# Generate a downloadable A4 PDF (Portrait/Landscape) with the weekly grid and table.
 def build_schedule_pdf(student, schedule, current, total_credits, orientation="portrait"):
     land = str(orientation).lower() == "landscape"
     pdf = FPDF(orientation="L" if land else "P", unit="mm", format="A4")
@@ -198,6 +222,7 @@ def build_schedule_pdf(student, schedule, current, total_credits, orientation="p
     pdf.add_page()
     pw, lx = pdf.epw, pdf.l_margin
 
+    # Draw a shaded header row across a PDF table.
     def draw_hdr(cols, widths, fs):
         pdf.set_fill_color(226, 232, 240); pdf.set_font("Helvetica", "B", fs)
         for (txt, align), w in zip(cols, widths):
@@ -261,6 +286,7 @@ def build_schedule_pdf(student, schedule, current, total_credits, orientation="p
     return bytes(pdf.output())
 
 
+# Render the weekly timetable builder, active waitlists, and filtered course catalog.
 @schedule_bp.route("/timetable", methods=["GET"])
 def timetable_builder():
     student_id, err = _require_student_id()
@@ -342,6 +368,7 @@ def timetable_builder():
     )
 
 
+# Export the student's current schedule as a Portrait or Landscape PDF download.
 @schedule_bp.route("/timetable/export", methods=["GET"])
 def export_schedule_pdf():
     student_id, err = _require_student_id()
@@ -363,6 +390,7 @@ def export_schedule_pdf():
     return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="schedule_{student_id}_{orient}.pdf"'})
 
 
+# Validate and add a selected section to the student's schedule.
 @schedule_bp.route("/schedule/add", methods=["POST"])
 def add_section():
     student_id, err = _require_student_id()
@@ -396,6 +424,7 @@ def add_section():
     return redirect(url_for("schedule.timetable_builder"))
 
 
+# Remove a section (and its dependent lab/tut if removing a lecture) from the schedule.
 @schedule_bp.route("/schedule/remove", methods=["POST"])
 def remove_section():
     student_id, err = _require_student_id()
@@ -422,6 +451,7 @@ def remove_section():
     return redirect(url_for("schedule.timetable_builder"))
 
 
+# Add the student to a section's waitlist with a GPA/semester priority score.
 @schedule_bp.route("/schedule/waitlist", methods=["POST"])
 def join_waitlist():
     student_id, err = _require_student_id()
@@ -441,6 +471,7 @@ def join_waitlist():
     return redirect(url_for("schedule.timetable_builder"))
 
 
+# Delete an active waitlist entry belonging to the current student.
 @schedule_bp.route("/schedule/waitlist/leave", methods=["POST"])
 def leave_waitlist():
     student_id, err = _require_student_id()
@@ -453,6 +484,7 @@ def leave_waitlist():
     return redirect(url_for("schedule.timetable_builder"))
 
 
+# Verify no clashes and 12-18 credits, then submit the schedule to the advisor.
 @schedule_bp.route("/schedule/submit", methods=["POST"])
 def submit_schedule():
     student_id, err = _require_student_id()
