@@ -43,6 +43,20 @@ def roles_required(*allowed_roles):
     return decorator
 
 
+def _load_admin_sections():
+    """Best-effort fetch of course sections for the Admin Portal."""
+    try:
+        db = DatabaseConnection()
+        conn = db.get_connection()
+        try:
+            rows = conn.execute("SELECT * FROM sections").fetchall()
+            return [dict(row) if hasattr(row, "keys") else row for row in rows]
+        finally:
+            conn.close()
+    except Exception:
+        return []
+
+
 def create_app():
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.secret_key = os.environ.get("SECRET_KEY", "csai203-academic-planner-secret-key")
