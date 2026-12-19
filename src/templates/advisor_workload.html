@@ -1,60 +1,272 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Advisor Workload &amp; Reassignment (FR-28)</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
-  <style>
-    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
-    .nav { display: flex; gap: 14px; align-items: center; background: #1e293b; color: #fff; padding: 12px 20px; }
-    .nav a { color: #cbd5e1; text-decoration: none; font-weight: 600; }
-    .nav a:hover { color: #fff; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; }
-    .rec { background: #ecfdf5; border: 1px solid #10b981; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
-    .alert-ok { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
-    .alert-err { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    input, select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
-    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; background: #2563eb; color: #fff; }
-  </style>
-</head>
-<body>
-  <div class="nav">
-    <strong>Academic Planner</strong>
-    <a href="/admin">Admin</a>
-    <a href="/analytics">Analytics</a>
-    <a href="/exceptions">Exceptions (FR-27)</a>
-    <a href="/admin/advisors/workload">Advisor Workload (FR-28)</a>
-    <span style="margin-left:auto;">{{ user_name }} ({{ role }})</span>
-    <a href="/logout">Logout</a>
+{% extends "base.html" %}
+
+{% block title %}Advisor Workload &amp; Reassignment (FR-28){% endblock %}
+
+{% block head %}
+<style>
+  .workload-wrap {
+    --aw-card: var(--surface, #ffffff);
+    --aw-text: var(--text, #1e293b);
+    --aw-muted: var(--muted, #64748b);
+    --aw-border: var(--border, #e2e8f0);
+    --aw-head: #f8fafc;
+    --aw-input-bg: #ffffff;
+    --aw-code-bg: #f1f5f9;
+    --aw-code-text: #0f172a;
+    --aw-link: #2563eb;
+    --aw-link-hover: #1d4ed8;
+    --aw-primary: #2563eb;
+    --aw-primary-hover: #1d4ed8;
+    --aw-pill-bg: #dbeafe;
+    --aw-pill-text: #1e40af;
+    --aw-rec-bg: #ecfdf5;
+    --aw-rec-border: #10b981;
+    --aw-rec-text: #065f46;
+    --aw-ok-bg: #dcfce7;
+    --aw-ok-text: #166534;
+    --aw-err-bg: #fee2e2;
+    --aw-err-text: #991b1b;
+  }
+
+  body.dark .workload-wrap,
+  html.dark-init .workload-wrap {
+    --aw-card: #1e293b;
+    --aw-text: #f1f5f9;
+    --aw-muted: #94a3b8;
+    --aw-border: #334155;
+    --aw-head: #0f172a;
+    --aw-input-bg: #0f172a;
+    --aw-code-bg: #0f172a;
+    --aw-code-text: #cbd5e1;
+    --aw-link: #60a5fa;
+    --aw-link-hover: #93c5fd;
+    --aw-pill-bg: rgba(59, 130, 246, 0.22);
+    --aw-pill-text: #93c5fd;
+    --aw-rec-bg: rgba(16, 185, 129, 0.16);
+    --aw-rec-border: #10b981;
+    --aw-rec-text: #a7f3d0;
+    --aw-ok-bg: rgba(34, 197, 94, 0.2);
+    --aw-ok-text: #86efac;
+    --aw-err-bg: rgba(239, 68, 68, 0.22);
+    --aw-err-text: #fca5a5;
+    color-scheme: dark;
+  }
+
+  .aw-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .aw-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--aw-text);
+  }
+
+  .aw-user-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--aw-pill-bg);
+    color: var(--aw-pill-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .workload-wrap .aw-card {
+    background: var(--aw-card);
+    border: 1px solid var(--aw-border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .workload-wrap .aw-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .workload-wrap .aw-card h2 {
+    margin: 0 0 12px;
+    font-size: 1.1rem;
+    color: var(--aw-text);
+  }
+
+  .workload-wrap .aw-card-head h2 {
+    margin: 0;
+  }
+
+  .workload-wrap .aw-strategy {
+    font-size: 0.9rem;
+    color: var(--aw-muted);
+  }
+
+  .workload-wrap .aw-strategy a {
+    color: var(--aw-link);
+    text-decoration: none;
+  }
+
+  .workload-wrap .aw-strategy a:hover {
+    color: var(--aw-link-hover);
+    text-decoration: underline;
+  }
+
+  .workload-wrap code {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--aw-code-bg);
+    color: var(--aw-code-text);
+    font-family: Consolas, monospace;
+    font-size: 0.82rem;
+  }
+
+  .workload-wrap .rec {
+    background: var(--aw-rec-bg);
+    border: 1px solid var(--aw-rec-border);
+    color: var(--aw-rec-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 0.92rem;
+  }
+
+  .workload-wrap .alert-ok {
+    background: var(--aw-ok-bg);
+    color: var(--aw-ok-text);
+    border: 1px solid var(--aw-ok-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .workload-wrap .alert-err {
+    background: var(--aw-err-bg);
+    color: var(--aw-err-text);
+    border: 1px solid var(--aw-err-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .workload-wrap .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .workload-wrap label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--aw-muted);
+    margin-bottom: 5px;
+  }
+
+  .workload-wrap input,
+  .workload-wrap select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--aw-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: var(--aw-input-bg);
+    color: var(--aw-text);
+    font-size: 0.9rem;
+  }
+
+  .workload-wrap .aw-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    background: var(--aw-primary);
+    color: #ffffff;
+  }
+
+  .workload-wrap .aw-btn:hover {
+    background: var(--aw-primary-hover);
+  }
+
+  .workload-wrap .table-wrap {
+    overflow-x: auto;
+  }
+
+  .workload-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+    font-size: 0.9rem;
+  }
+
+  .workload-wrap th,
+  .workload-wrap td {
+    border-bottom: 1px solid var(--aw-border);
+    padding: 10px 12px;
+    text-align: left;
+    color: var(--aw-text);
+  }
+
+  .workload-wrap th {
+    background: var(--aw-head);
+    color: var(--aw-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .workload-wrap .aw-empty {
+    color: var(--aw-muted);
+    margin: 4px 0 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="workload-wrap">
+  <div class="aw-header">
+    <h1>Advisor Workload &amp; Student Reassignment (FR-28)</h1>
+    <span class="aw-user-pill">{{ user_name }} ({{ role }})</span>
   </div>
 
-  <div class="wrap">
-    <h1>Advisor Workload &amp; Student Reassignment (FR-28)</h1>
-    {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
-    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+  {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
+  {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
 
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h2>Advisor Load Distribution</h2>
-        <div>
-          Strategy:
-          <a href="/admin/advisors/workload?strategy=weighted"><strong>Weighted</strong></a> |
-          <a href="/admin/advisors/workload?strategy=count"><strong>Student Count</strong></a>
-          (Active: <code>{{ strategy_name }}</code>)
-        </div>
+  <div class="aw-card">
+    <div class="aw-card-head">
+      <h2>Advisor Load Distribution</h2>
+      <div class="aw-strategy">
+        Strategy:
+        <a href="/admin/advisors/workload?strategy=weighted"><strong>Weighted</strong></a> |
+        <a href="/admin/advisors/workload?strategy=count"><strong>Student Count</strong></a>
+        (Active: <code>{{ strategy_name }}</code>)
       </div>
+    </div>
 
-      {% if recommended %}
-      <div class="rec">
-        <strong>Recommended Next Advisor (Lowest Load):</strong>
-        {{ recommended.advisorName }} ({{ recommended.advisorId }}) — Score: <strong>{{ recommended.workload_score }}</strong>
-      </div>
-      {% endif %}
+    {% if recommended %}
+    <div class="rec">
+      <strong>Recommended Next Advisor (Lowest Load):</strong>
+      {{ recommended.advisorName }} ({{ recommended.advisorId }}) — Score: <strong>{{ recommended.workload_score }}</strong>
+    </div>
+    {% endif %}
 
+    <div class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -80,48 +292,57 @@
         </tbody>
       </table>
     </div>
+  </div>
 
-    {% if role == 'SystemAdmin' %}
-    <div class="card">
-      <h2>Reassign Student to Another Advisor</h2>
-      <form method="POST" action="/admin/advisors/reassign">
-        <div class="form-grid">
-          <div>
-            <label>Student</label>
-            <select name="student_id" required>
-              {% for s in students %}
-                <option value="{{ s.studentId }}">{{ s.studentId }} - {{ s.studentName }} (Current: {{ s.advisorName }})</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div>
-            <label>Target Advisor</label>
-            <select name="new_advisor_id" required>
-              {% for a in advisors %}
-                <option value="{{ a.advisorId }}">{{ a.advisorId }} - {{ a.advisorName }} (Score: {{ a.workload_score }})</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div>
-            <label>Reason</label>
-            <input type="text" name="reason" placeholder="e.g. Load balancing" required />
-          </div>
+  {% if role == 'SystemAdmin' %}
+  <div class="aw-card">
+    <h2>Reassign Student to Another Advisor</h2>
+    <form method="POST" action="/admin/advisors/reassign">
+      <div class="form-grid">
+        <div>
+          <label for="aw-student-id">Student</label>
+          <select id="aw-student-id" name="student_id" required>
+            {% for s in students %}
+              <option value="{{ s.studentId }}">{{ s.studentId }} - {{ s.studentName }} (Current: {{ s.advisorName }})</option>
+            {% endfor %}
+          </select>
         </div>
-        <div style="margin-top:12px;">
-          <button type="submit">Reassign Student</button>
+        <div>
+          <label for="aw-advisor-id">Target Advisor</label>
+          <select id="aw-advisor-id" name="new_advisor_id" required>
+            {% for a in advisors %}
+              <option value="{{ a.advisorId }}">{{ a.advisorId }} - {{ a.advisorName }} (Score: {{ a.workload_score }})</option>
+            {% endfor %}
+          </select>
         </div>
-      </form>
-    </div>
-    {% endif %}
+        <div>
+          <label for="aw-reason">Reason</label>
+          <input id="aw-reason" type="text" name="reason" placeholder="e.g. Load balancing" required />
+        </div>
+      </div>
+      <div style="margin-top: 12px;">
+        <button type="submit" class="aw-btn">Reassign Student</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
 
-    <div class="card">
-      <h2>Recent Reassignment History</h2>
-      {% if not history %}
-        <p>No reassignments recorded yet.</p>
-      {% else %}
+  <div class="aw-card">
+    <h2>Recent Reassignment History</h2>
+    {% if not history %}
+      <p class="aw-empty">No reassignments recorded yet.</p>
+    {% else %}
+    <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Log ID</th><th>Student</th><th>From</th><th>To</th><th>Reason</th><th>Date</th></tr>
+          <tr>
+            <th>Log ID</th>
+            <th>Student</th>
+            <th>From</th>
+            <th>To</th>
+            <th>Reason</th>
+            <th>Date</th>
+          </tr>
         </thead>
         <tbody>
           {% for h in history %}
@@ -136,8 +357,8 @@
           {% endfor %}
         </tbody>
       </table>
-      {% endif %}
     </div>
+    {% endif %}
   </div>
-</body>
-</html>
+</div>
+{% endblock %}

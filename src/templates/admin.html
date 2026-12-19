@@ -14,6 +14,12 @@
     --muted-text: #475569;
     --badge-bg: #dbeafe;
     --badge-text: #1d4ed8;
+    --input-bg: #ffffff;
+    --input-text: #0f172a;
+    --primary-bg: #2563eb;
+    --primary-hover: #1d4ed8;
+    --danger-bg: #dc2626;
+    --danger-hover: #b91c1c;
   }
 
   body.dark .admin-wrap,
@@ -24,6 +30,9 @@
     --muted-text: #94a3b8;
     --badge-bg: #1e3a8a;
     --badge-text: #bfdbfe;
+    --input-bg: #0f172a;
+    --input-text: #f8fafc;
+    color-scheme: dark;
   }
 
   .admin-header {
@@ -80,6 +89,73 @@
     margin-top: 4px;
   }
 
+  .admin-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+
+  .admin-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .admin-field label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted-text);
+  }
+
+  .admin-field input,
+  .admin-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--input-text);
+    font-size: 0.9rem;
+  }
+
+  .admin-field input:focus,
+  .admin-field select:focus {
+    outline: 2px solid var(--primary-bg);
+    outline-offset: 1px;
+    border-color: var(--primary-bg);
+  }
+
+  .admin-btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .admin-btn-primary {
+    background: var(--primary-bg);
+  }
+
+  .admin-btn-primary:hover {
+    background: var(--primary-hover);
+  }
+
+  .admin-btn-danger {
+    background: var(--danger-bg);
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
+  .admin-btn-danger:hover {
+    background: var(--danger-hover);
+  }
+
   .admin-table-wrap {
     overflow-x: auto;
   }
@@ -100,6 +176,11 @@
   .admin-table th {
     background: var(--card-head);
     font-weight: 600;
+  }
+
+  .admin-table .actions-col {
+    width: 1%;
+    white-space: nowrap;
   }
 
   .admin-empty {
@@ -129,6 +210,27 @@
   </div>
 
   <section class="admin-card">
+    <h2>Add New Course</h2>
+    <form method="POST" action="/admin/courses/add" class="admin-form-grid">
+      <div class="admin-field">
+        <label for="add-course-code">Course Code</label>
+        <input id="add-course-code" type="text" name="courseCode" placeholder="e.g. CSAI 299" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-course-name">Course Name</label>
+        <input id="add-course-name" type="text" name="courseName" placeholder="e.g. Cloud Computing" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-course-credits">Credits</label>
+        <input id="add-course-credits" type="number" name="credits" min="1" max="6" placeholder="1 - 6" required />
+      </div>
+      <div class="admin-field">
+        <button type="submit" class="admin-btn admin-btn-primary">Add Course</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="admin-card">
     <h2>Courses Catalog</h2>
     {% if course_list %}
       <div class="admin-table-wrap">
@@ -138,41 +240,54 @@
               <th>Code</th>
               <th>Course Name</th>
               <th>Credits</th>
+              <th class="actions-col">Action</th>
             </tr>
           </thead>
           <tbody>
             {% for course in course_list %}
               {% set c_keys = course.keys() if course is not mapping and course.keys is defined else [] %}
+              {% set c = namespace(code='', name='', credits='') %}
+              {% if course is mapping %}
+                {% set c.code = course.get('courseCode') or course.get('code') or course.get('course_code') or '' %}
+                {% set c.name = course.get('courseName') or course.get('name') or course.get('title') or '' %}
+                {% set c.credits = course.get('credits') if course.get('credits') is not none else '' %}
+              {% else %}
+                {% if 'courseCode' in c_keys %}
+                  {% set c.code = course['courseCode'] %}
+                {% elif 'code' in c_keys %}
+                  {% set c.code = course['code'] %}
+                {% elif 'course_code' in c_keys %}
+                  {% set c.code = course['course_code'] %}
+                {% elif course.courseCode is defined %}
+                  {% set c.code = course.courseCode %}
+                {% endif %}
+
+                {% if 'courseName' in c_keys %}
+                  {% set c.name = course['courseName'] %}
+                {% elif 'name' in c_keys %}
+                  {% set c.name = course['name'] %}
+                {% elif 'title' in c_keys %}
+                  {% set c.name = course['title'] %}
+                {% elif course.courseName is defined %}
+                  {% set c.name = course.courseName %}
+                {% endif %}
+
+                {% if 'credits' in c_keys %}
+                  {% set c.credits = course['credits'] %}
+                {% elif course.credits is defined %}
+                  {% set c.credits = course.credits %}
+                {% endif %}
+              {% endif %}
               <tr>
-                <td>
-                  {% if course is mapping %}
-                    {{ course.get('courseCode') or course.get('code') or course.get('course_code') or '' }}
-                  {% elif 'courseCode' in c_keys %}
-                    {{ course['courseCode'] }}
-                  {% elif 'code' in c_keys %}
-                    {{ course['code'] }}
-                  {% else %}
-                    {{ course.courseCode if course.courseCode is defined else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if course is mapping %}
-                    {{ course.get('courseName') or course.get('name') or course.get('title') or '' }}
-                  {% elif 'courseName' in c_keys %}
-                    {{ course['courseName'] }}
-                  {% elif 'name' in c_keys %}
-                    {{ course['name'] }}
-                  {% else %}
-                    {{ course.courseName if course.courseName is defined else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if course is mapping %}
-                    {{ course.get('credits') if course.get('credits') is not none else '' }}
-                  {% elif 'credits' in c_keys %}
-                    {{ course['credits'] }}
-                  {% else %}
-                    {{ course.credits if course.credits is defined else '' }}
+                <td>{{ c.code }}</td>
+                <td>{{ c.name }}</td>
+                <td>{{ c.credits }}</td>
+                <td class="actions-col">
+                  {% if c.code %}
+                    <form method="POST" action="/admin/courses/delete" onsubmit="return confirm('Delete this course?');">
+                      <input type="hidden" name="courseCode" value="{{ c.code }}" />
+                      <button type="submit" class="admin-btn admin-btn-danger">Delete</button>
+                    </form>
                   {% endif %}
                 </td>
               </tr>
@@ -183,6 +298,74 @@
     {% else %}
       <p class="admin-empty">No courses available.</p>
     {% endif %}
+  </section>
+
+  <section class="admin-card">
+    <h2>Add New Section</h2>
+    <form method="POST" action="/admin/sections/add" class="admin-form-grid">
+      <div class="admin-field">
+        <label for="add-sec-id">Section ID</label>
+        <input id="add-sec-id" type="text" name="sectionId" placeholder="e.g. CSAI203-LAB-09" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-course">Course</label>
+        <select id="add-sec-course" name="courseCode" required>
+          <option value="">Select course...</option>
+          {% for course in course_list %}
+            {% set o_keys = course.keys() if course is not mapping and course.keys is defined else [] %}
+            {% set opt = namespace(code='', name='') %}
+            {% if course is mapping %}
+              {% set opt.code = course.get('courseCode') or course.get('code') or course.get('course_code') or '' %}
+              {% set opt.name = course.get('courseName') or course.get('name') or course.get('title') or '' %}
+            {% else %}
+              {% if 'courseCode' in o_keys %}
+                {% set opt.code = course['courseCode'] %}
+              {% elif 'code' in o_keys %}
+                {% set opt.code = course['code'] %}
+              {% elif 'course_code' in o_keys %}
+                {% set opt.code = course['course_code'] %}
+              {% elif course.courseCode is defined %}
+                {% set opt.code = course.courseCode %}
+              {% endif %}
+
+              {% if 'courseName' in o_keys %}
+                {% set opt.name = course['courseName'] %}
+              {% elif 'name' in o_keys %}
+                {% set opt.name = course['name'] %}
+              {% elif course.courseName is defined %}
+                {% set opt.name = course.courseName %}
+              {% endif %}
+            {% endif %}
+            {% if opt.code %}
+              <option value="{{ opt.code }}">{{ opt.code }}{% if opt.name %} — {{ opt.name }}{% endif %}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-days">Days</label>
+        <input id="add-sec-days" type="text" name="days" placeholder="e.g. Sun/Tue" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-time">Time Slot</label>
+        <input id="add-sec-time" type="text" name="timeSlot" placeholder="10:00 AM - 12:00 PM" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-room">Room</label>
+        <input id="add-sec-room" type="text" name="room" placeholder="e.g. G012-E" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-instructor">Instructor</label>
+        <input id="add-sec-instructor" type="text" name="instructor" placeholder="Instructor name" required />
+      </div>
+      <div class="admin-field">
+        <label for="add-sec-capacity">Capacity</label>
+        <input id="add-sec-capacity" type="number" name="capacity" min="1" placeholder="e.g. 30" required />
+      </div>
+      <div class="admin-field">
+        <button type="submit" class="admin-btn admin-btn-primary">Add Section</button>
+      </div>
+    </form>
   </section>
 
   <section class="admin-card">
@@ -198,60 +381,66 @@
               <th>Room</th>
               <th>Instructor</th>
               <th>Enrollment</th>
+              <th class="actions-col">Action</th>
             </tr>
           </thead>
           <tbody>
             {% for sec in section_list %}
               {% set s_keys = sec.keys() if sec is not mapping and sec.keys is defined else [] %}
+              {% set s = namespace(id='', code='', days='', time_slot='', room='', instructor='', enrolled='', capacity='') %}
+              {% if sec is mapping %}
+                {% set s.id = sec.get('sectionId') or sec.get('section_id') or sec.get('id') or '' %}
+                {% set s.code = sec.get('courseCode') or sec.get('course_code') or '' %}
+                {% set s.days = sec.get('days') or '' %}
+                {% set s.time_slot = sec.get('timeSlot') or sec.get('time_slot') or '' %}
+                {% set s.room = sec.get('room') or '' %}
+                {% set s.instructor = sec.get('instructor') or '' %}
+                {% set s.enrolled = sec.get('enrolledCount', '') %}
+                {% set s.capacity = sec.get('capacity', '') %}
+              {% else %}
+                {% if 'sectionId' in s_keys %}
+                  {% set s.id = sec['sectionId'] %}
+                {% elif 'section_id' in s_keys %}
+                  {% set s.id = sec['section_id'] %}
+                {% elif 'id' in s_keys %}
+                  {% set s.id = sec['id'] %}
+                {% elif sec.sectionId is defined %}
+                  {% set s.id = sec.sectionId %}
+                {% endif %}
+
+                {% if 'courseCode' in s_keys %}
+                  {% set s.code = sec['courseCode'] %}
+                {% elif 'course_code' in s_keys %}
+                  {% set s.code = sec['course_code'] %}
+                {% elif sec.courseCode is defined %}
+                  {% set s.code = sec.courseCode %}
+                {% endif %}
+
+                {% if 'days' in s_keys %}{% set s.days = sec['days'] %}{% endif %}
+                {% if 'timeSlot' in s_keys %}
+                  {% set s.time_slot = sec['timeSlot'] %}
+                {% elif 'time_slot' in s_keys %}
+                  {% set s.time_slot = sec['time_slot'] %}
+                {% endif %}
+
+                {% if 'room' in s_keys %}{% set s.room = sec['room'] %}{% endif %}
+                {% if 'instructor' in s_keys %}{% set s.instructor = sec['instructor'] %}{% endif %}
+                {% if 'enrolledCount' in s_keys %}{% set s.enrolled = sec['enrolledCount'] %}{% endif %}
+                {% if 'capacity' in s_keys %}{% set s.capacity = sec['capacity'] %}{% endif %}
+              {% endif %}
               <tr>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('sectionId') or sec.get('section_id') or sec.get('id') or '' }}
-                  {% elif 'sectionId' in s_keys %}
-                    {{ sec['sectionId'] }}
-                  {% elif 'section_id' in s_keys %}
-                    {{ sec['section_id'] }}
-                  {% else %}
-                    {{ sec.sectionId if sec.sectionId is defined else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('courseCode') or sec.get('course_code') or '' }}
-                  {% elif 'courseCode' in s_keys %}
-                    {{ sec['courseCode'] }}
-                  {% else %}
-                    {{ sec.courseCode if sec.courseCode is defined else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('days') or '' }} {{ sec.get('timeSlot') or sec.get('time_slot') or '' }}
-                  {% else %}
-                    {{ sec['days'] if 'days' in s_keys else '' }}
-                    {{ sec['timeSlot'] if 'timeSlot' in s_keys else (sec['time_slot'] if 'time_slot' in s_keys else '') }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('room') or '' }}
-                  {% else %}
-                    {{ sec['room'] if 'room' in s_keys else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('instructor') or '' }}
-                  {% else %}
-                    {{ sec['instructor'] if 'instructor' in s_keys else '' }}
-                  {% endif %}
-                </td>
-                <td>
-                  {% if sec is mapping %}
-                    {{ sec.get('enrolledCount', '') }} / {{ sec.get('capacity', '') }}
-                  {% else %}
-                    {{ sec['enrolledCount'] if 'enrolledCount' in s_keys else '' }} /
-                    {{ sec['capacity'] if 'capacity' in s_keys else '' }}
+                <td>{{ s.id }}</td>
+                <td>{{ s.code }}</td>
+                <td>{{ s.days }} {{ s.time_slot }}</td>
+                <td>{{ s.room }}</td>
+                <td>{{ s.instructor }}</td>
+                <td>{{ s.enrolled }} / {{ s.capacity }}</td>
+                <td class="actions-col">
+                  {% if s.id %}
+                    <form method="POST" action="/admin/sections/delete" onsubmit="return confirm('Delete this section?');">
+                      <input type="hidden" name="sectionId" value="{{ s.id }}" />
+                      <button type="submit" class="admin-btn admin-btn-danger">Delete</button>
+                    </form>
                   {% endif %}
                 </td>
               </tr>

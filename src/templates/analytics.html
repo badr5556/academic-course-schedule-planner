@@ -1,374 +1,405 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Analytics — Academic Course Schedule Planner</title>
-    <style>
-        :root {
-            --bg: #f4f6f9;
-            --card: #ffffff;
-            --text: #1f2937;
-            --muted: #6b7280;
-            --border: #e5e7eb;
-            --primary: #2563eb;
-            --primary-dark: #1d4ed8;
-            --warn: #d97706;
-            --danger: #dc2626;
-            --ok: #059669;
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.45;
-        }
-        header {
-            background: #111827;
-            color: #fff;
-            padding: 16px 24px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        header h1 {
-            margin: 0;
-            font-size: 1.25rem;
-        }
-        nav {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-        nav a {
-            color: #e5e7eb;
-            text-decoration: none;
-            font-size: 0.9rem;
-            padding: 6px 12px;
-            border: 1px solid #374151;
-            border-radius: 6px;
-        }
-        nav a:hover {
-            background: #1f2937;
-            color: #fff;
-        }
-        main {
-            max-width: 1200px;
-            margin: 24px auto;
-            padding: 0 20px 40px;
-        }
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-        .kpi {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 16px 18px;
-        }
-        .kpi .label {
-            font-size: 0.82rem;
-            color: var(--muted);
-            margin-bottom: 6px;
-        }
-        .kpi .value {
-            font-size: 1.65rem;
-            font-weight: 700;
-            color: var(--text);
-        }
-        .kpi .sub {
-            font-size: 0.78rem;
-            color: var(--muted);
-            margin-top: 4px;
-        }
-        .grid-2 {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 18px 20px;
-            margin-bottom: 20px;
-        }
-        .card h2 {
-            margin: 0 0 12px;
-            font-size: 1.05rem;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 8px;
-        }
-        .table-wrap {
-            overflow-x: auto;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-        }
-        th, td {
-            text-align: left;
-            padding: 9px 10px;
-            border-bottom: 1px solid var(--border);
-        }
-        th {
-            font-weight: 600;
-            color: var(--muted);
-            background: #f9fafb;
-        }
-        .bar-bg {
-            width: 90px;
-            height: 8px;
-            background: #e5e7eb;
-            border-radius: 4px;
-            overflow: hidden;
-            display: inline-block;
-            vertical-align: middle;
-            margin-right: 6px;
-        }
-        .bar-fill {
-            height: 100%;
-            background: var(--primary);
-        }
-        .bar-warn { background: var(--warn); }
-        .bar-danger { background: var(--danger); }
-        .bar-ok { background: var(--ok); }
-        .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            background: #e5e7eb;
-            color: var(--text);
-        }
-        .badge-high {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-        .badge-mid {
-            background: #fef3c7;
-            color: #92400e;
-        }
-        .empty {
-            color: var(--muted);
-            font-size: 0.9rem;
-            margin: 8px 0;
-        }
-    </style>
-</head>
-<body>
-    <header>
-        <h1>SystemAdmin Analytics Dashboard</h1>
-        <nav>
-            <a href="/admin">Admin Portal</a>
-            <a href="/catalog">Catalog</a>
-            <a href="/api/admin/analytics" target="_blank">JSON API</a>
-            <a href="/logout">Logout</a>
-        </nav>
-    </header>
+{% extends "base.html" %}
 
-    <main>
-        <section class="kpi-grid">
-            <div class="kpi">
-                <div class="label">Total Courses</div>
-                <div class="value">{{ analytics.overview.courses_count }}</div>
-            </div>
-            <div class="kpi">
-                <div class="label">Total Sections</div>
-                <div class="value">{{ analytics.overview.sections_count }}</div>
-            </div>
-            <div class="kpi">
-                <div class="label">Students</div>
-                <div class="value">{{ analytics.overview.students_count }}</div>
-                <div class="sub">Avg CGPA: {{ "%.2f"|format(analytics.overview.avg_cgpa) }}</div>
-            </div>
-            <div class="kpi">
-                <div class="label">Seat Occupancy</div>
-                <div class="value">{{ "%.1f"|format(analytics.overview.occupancy_rate) }}%</div>
-                <div class="sub">{{ analytics.overview.total_enrolled }} / {{ analytics.overview.total_capacity }} seats</div>
-            </div>
-            <div class="kpi">
-                <div class="label">Active Waitlist</div>
-                <div class="value">{{ analytics.overview.active_waitlist }}</div>
-                <div class="sub">Status: Waiting</div>
-            </div>
-        </section>
+{% block title %}Admin Analytics — Academic Course Schedule Planner{% endblock %}
 
-        <div class="grid-2">
-            <section class="card">
-                <h2>Schedules by Status</h2>
-                {% if analytics.schedule_statuses %}
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Status</th>
-                                <th>Count</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for row in analytics.schedule_statuses %}
-                            <tr>
-                                <td><span class="badge">{{ row.status }}</span></td>
-                                <td>{{ row.count }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="empty">No schedules found yet.</p>
-                {% endif %}
-            </section>
+{% block head %}
+<style>
+  .analytics-wrap {
+    --an-card: var(--surface, #ffffff);
+    --an-text: var(--text, #1e293b);
+    --an-muted: var(--muted, #64748b);
+    --an-border: var(--border, #e2e8f0);
+    --an-head: #f8fafc;
+    --an-bar-bg: #e2e8f0;
+    --an-primary: #2563eb;
+    --an-warn: #d97706;
+    --an-danger: #dc2626;
+    --an-ok: #059669;
+    --an-badge-bg: #e2e8f0;
+    --an-badge-text: #1e293b;
+    --an-badge-high-bg: #fee2e2;
+    --an-badge-high-text: #991b1b;
+    --an-badge-mid-bg: #fef3c7;
+    --an-badge-mid-text: #92400e;
+  }
 
-            <section class="card">
-                <h2>Students by Major</h2>
-                {% if analytics.students_by_major %}
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Major</th>
-                                <th>Students</th>
-                                <th>Avg CGPA</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for row in analytics.students_by_major %}
-                            <tr>
-                                <td>{{ row.major }}</td>
-                                <td>{{ row.students_count }}</td>
-                                <td>{{ "%.2f"|format(row.avg_cgpa) if row.avg_cgpa is not none else "0.00" }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="empty">No student records found.</p>
-                {% endif %}
-            </section>
-        </div>
+  body.dark .analytics-wrap,
+  html.dark-init .analytics-wrap {
+    --an-card: #1e293b;
+    --an-text: #f1f5f9;
+    --an-muted: #94a3b8;
+    --an-border: #334155;
+    --an-head: #0f172a;
+    --an-bar-bg: #334155;
+    --an-badge-bg: #334155;
+    --an-badge-text: #f1f5f9;
+    --an-badge-high-bg: rgba(239, 68, 68, 0.22);
+    --an-badge-high-text: #fca5a5;
+    --an-badge-mid-bg: rgba(245, 158, 11, 0.22);
+    --an-badge-mid-text: #fcd34d;
+  }
 
-        <section class="card">
-            <h2>Top Enrolled Courses (Top 10)</h2>
-            {% if analytics.top_courses %}
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Code</th>
-                            <th>Course Name</th>
-                            <th>Sections</th>
-                            <th>Enrolled / Capacity</th>
-                            <th>Fill Rate</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in analytics.top_courses %}
-                        <tr>
-                            <td><strong>{{ row.courseCode }}</strong></td>
-                            <td>{{ row.courseName }}</td>
-                            <td>{{ row.sections_count }}</td>
-                            <td>{{ row.total_enrolled }} / {{ row.total_capacity }}</td>
-                            <td>
-                                <span class="bar-bg">
-                                    <span class="bar-fill {% if row.fill_rate >= 90 %}bar-danger{% elif row.fill_rate >= 75 %}bar-warn{% else %}bar-ok{% endif %}"
-                                          style="width: {{ row.fill_rate if row.fill_rate <= 100 else 100 }}%;"></span>
-                                </span>
-                                {{ "%.1f"|format(row.fill_rate) }}%
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="empty">No courses available.</p>
-            {% endif %}
-        </section>
+  .analytics-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
 
-        <section class="card">
-            <h2>Near-Full Sections (&ge; 80% Capacity)</h2>
-            {% if analytics.near_full_sections %}
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Section</th>
-                            <th>Course</th>
-                            <th>Instructor</th>
-                            <th>Room</th>
-                            <th>Schedule</th>
-                            <th>Seats</th>
-                            <th>Fill</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in analytics.near_full_sections %}
-                        <tr>
-                            <td>{{ row.sectionId }}</td>
-                            <td><strong>{{ row.courseCode }}</strong></td>
-                            <td>{{ row.instructor }}</td>
-                            <td>{{ row.room }}</td>
-                            <td>{{ row.days }} | {{ row.timeSlot }}</td>
-                            <td>{{ row.enrolledCount }} / {{ row.capacity }}</td>
-                            <td>
-                                <span class="badge {% if row.fill_rate >= 100 %}badge-high{% else %}badge-mid{% endif %}">
-                                    {{ "%.1f"|format(row.fill_rate) }}%
-                                </span>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="empty">No sections are currently at or above 80% capacity.</p>
-            {% endif %}
-        </section>
+  .analytics-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--an-text);
+  }
 
-        <section class="card">
-            <h2>Waitlist Hotspots (Top 10)</h2>
-            {% if analytics.waitlist_hotspots %}
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Section</th>
-                            <th>Course</th>
-                            <th>Instructor</th>
-                            <th>Seats</th>
-                            <th>Waiting Count</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in analytics.waitlist_hotspots %}
-                        <tr>
-                            <td>{{ row.sectionId }}</td>
-                            <td><strong>{{ row.courseCode }}</strong></td>
-                            <td>{{ row.instructor }}</td>
-                            <td>{{ row.enrolledCount }} / {{ row.capacity }}</td>
-                            <td><span class="badge badge-high">{{ row.waiting_count }}</span></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="empty">No active waitlist entries right now.</p>
-            {% endif %}
-        </section>
-    </main>
-</body>
-</html>
+  .analytics-api-link {
+    display: inline-block;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--an-border);
+    background: var(--an-card);
+    color: var(--an-text);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .analytics-api-link:hover {
+    border-color: var(--an-primary);
+    color: var(--an-primary);
+  }
+
+  .analytics-wrap .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .analytics-wrap .kpi {
+    background: var(--an-card);
+    border: 1px solid var(--an-border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+
+  .analytics-wrap .kpi .label {
+    font-size: 0.82rem;
+    color: var(--an-muted);
+    margin-bottom: 6px;
+  }
+
+  .analytics-wrap .kpi .value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--an-text);
+  }
+
+  .analytics-wrap .kpi .sub {
+    font-size: 0.78rem;
+    color: var(--an-muted);
+    margin-top: 4px;
+  }
+
+  .analytics-wrap .an-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .analytics-wrap .an-card {
+    background: var(--an-card);
+    border: 1px solid var(--an-border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+
+  .analytics-wrap .an-grid-2 .an-card {
+    margin-bottom: 0;
+  }
+
+  .analytics-wrap .an-card h2 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+    color: var(--an-text);
+    border-bottom: 1px solid var(--an-border);
+    padding-bottom: 8px;
+  }
+
+  .analytics-wrap .table-wrap {
+    overflow-x: auto;
+  }
+
+  .analytics-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .analytics-wrap th,
+  .analytics-wrap td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--an-border);
+    color: var(--an-text);
+  }
+
+  .analytics-wrap th {
+    font-weight: 600;
+    color: var(--an-muted);
+    background: var(--an-head);
+  }
+
+  .analytics-wrap .bar-bg {
+    width: 90px;
+    height: 8px;
+    background: var(--an-bar-bg);
+    border-radius: 4px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  .analytics-wrap .bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--an-primary);
+  }
+
+  .analytics-wrap .bar-warn { background: var(--an-warn); }
+  .analytics-wrap .bar-danger { background: var(--an-danger); }
+  .analytics-wrap .bar-ok { background: var(--an-ok); }
+
+  .analytics-wrap .an-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--an-badge-bg);
+    color: var(--an-badge-text);
+  }
+
+  .analytics-wrap .an-badge-high {
+    background: var(--an-badge-high-bg);
+    color: var(--an-badge-high-text);
+  }
+
+  .analytics-wrap .an-badge-mid {
+    background: var(--an-badge-mid-bg);
+    color: var(--an-badge-mid-text);
+  }
+
+  .analytics-wrap .empty {
+    color: var(--an-muted);
+    font-size: 0.9rem;
+    margin: 8px 0 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="analytics-wrap">
+  <div class="analytics-header">
+    <h1>SystemAdmin Analytics Dashboard</h1>
+    <a class="analytics-api-link" href="/api/admin/analytics" target="_blank">JSON API</a>
+  </div>
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="label">Total Courses</div>
+      <div class="value">{{ analytics.overview.courses_count }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Total Sections</div>
+      <div class="value">{{ analytics.overview.sections_count }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Students</div>
+      <div class="value">{{ analytics.overview.students_count }}</div>
+      <div class="sub">Avg CGPA: {{ "%.2f"|format(analytics.overview.avg_cgpa) }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Seat Occupancy</div>
+      <div class="value">{{ "%.1f"|format(analytics.overview.occupancy_rate) }}%</div>
+      <div class="sub">{{ analytics.overview.total_enrolled }} / {{ analytics.overview.total_capacity }} seats</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Active Waitlist</div>
+      <div class="value">{{ analytics.overview.active_waitlist }}</div>
+      <div class="sub">Status: Waiting</div>
+    </div>
+  </section>
+
+  <div class="an-grid-2">
+    <section class="an-card">
+      <h2>Schedules by Status</h2>
+      {% if analytics.schedule_statuses %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analytics.schedule_statuses %}
+            <tr>
+              <td><span class="an-badge">{{ row.status }}</span></td>
+              <td>{{ row.count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">No schedules found yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="an-card">
+      <h2>Students by Major</h2>
+      {% if analytics.students_by_major %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Major</th>
+              <th>Students</th>
+              <th>Avg CGPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analytics.students_by_major %}
+            <tr>
+              <td>{{ row.major }}</td>
+              <td>{{ row.students_count }}</td>
+              <td>{{ "%.2f"|format(row.avg_cgpa) if row.avg_cgpa is not none else "0.00" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty">No student records found.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="an-card">
+    <h2>Top Enrolled Courses (Top 10)</h2>
+    {% if analytics.top_courses %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Course Name</th>
+            <th>Sections</th>
+            <th>Enrolled / Capacity</th>
+            <th>Fill Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analytics.top_courses %}
+          <tr>
+            <td><strong>{{ row.courseCode }}</strong></td>
+            <td>{{ row.courseName }}</td>
+            <td>{{ row.sections_count }}</td>
+            <td>{{ row.total_enrolled }} / {{ row.total_capacity }}</td>
+            <td>
+              <span class="bar-bg">
+                <span class="bar-fill {% if row.fill_rate >= 90 %}bar-danger{% elif row.fill_rate >= 75 %}bar-warn{% else %}bar-ok{% endif %}"
+                      style="width: {{ row.fill_rate if row.fill_rate <= 100 else 100 }}%;"></span>
+              </span>
+              {{ "%.1f"|format(row.fill_rate) }}%
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No courses available.</p>
+    {% endif %}
+  </section>
+
+  <section class="an-card">
+    <h2>Near-Full Sections (&ge; 80% Capacity)</h2>
+    {% if analytics.near_full_sections %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Section</th>
+            <th>Course</th>
+            <th>Instructor</th>
+            <th>Room</th>
+            <th>Schedule</th>
+            <th>Seats</th>
+            <th>Fill</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analytics.near_full_sections %}
+          <tr>
+            <td>{{ row.sectionId }}</td>
+            <td><strong>{{ row.courseCode }}</strong></td>
+            <td>{{ row.instructor }}</td>
+            <td>{{ row.room }}</td>
+            <td>{{ row.days }} | {{ row.timeSlot }}</td>
+            <td>{{ row.enrolledCount }} / {{ row.capacity }}</td>
+            <td>
+              <span class="an-badge {% if row.fill_rate >= 100 %}an-badge-high{% else %}an-badge-mid{% endif %}">
+                {{ "%.1f"|format(row.fill_rate) }}%
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No sections are currently at or above 80% capacity.</p>
+    {% endif %}
+  </section>
+
+  <section class="an-card">
+    <h2>Waitlist Hotspots (Top 10)</h2>
+    {% if analytics.waitlist_hotspots %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Section</th>
+            <th>Course</th>
+            <th>Instructor</th>
+            <th>Seats</th>
+            <th>Waiting Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in analytics.waitlist_hotspots %}
+          <tr>
+            <td>{{ row.sectionId }}</td>
+            <td><strong>{{ row.courseCode }}</strong></td>
+            <td>{{ row.instructor }}</td>
+            <td>{{ row.enrolledCount }} / {{ row.capacity }}</td>
+            <td><span class="an-badge an-badge-high">{{ row.waiting_count }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No active waitlist entries right now.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

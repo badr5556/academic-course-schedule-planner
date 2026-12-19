@@ -1,148 +1,448 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>In-App Notifications &amp; Deadline Alerts (FR-29)</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
-        .topbar { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-        .topbar a { color: #cbd5e1; text-decoration: none; margin-left: 14px; font-size: 14px; }
-        .topbar a:hover { color: #fff; }
-        .container { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
-        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
-        .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-        .card .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
-        .card .value { font-size: 26px; font-weight: bold; margin-top: 6px; color: #0f172a; }
-        .card.warn .value { color: #d97706; }
-        .card.unread .value { color: #2563eb; }
-        .feedback { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
-        .panel { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 18px; }
-        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-        .toolbar form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        select, input[type="text"], textarea { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
-        .btn { padding: 8px 14px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
-        .btn-primary { background: #2563eb; color: #fff; }
-        .btn-secondary { background: #e2e8f0; color: #1e293b; }
-        .btn-success { background: #059669; color: #fff; }
-        .notif-list { display: flex; flex-direction: column; gap: 12px; }
-        .notif-item { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #cbd5e1; display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
-        .notif-item.unread { border-left-color: #2563eb; background: #eff6ff; }
-        .notif-item.deadline.unread { border-left-color: #d97706; background: #fffbeb; }
-        .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; display: inline-block; background: #e2e8f0; color: #334155; margin-right: 6px; }
-        .badge-deadline { background: #fef3c7; color: #92400e; }
-        .badge-exception { background: #ede9fe; color: #5b21b6; }
-        .badge-schedule { background: #dcfce7; color: #166534; }
-        .badge-advisor { background: #dbeafe; color: #1e40af; }
-        .badge-waitlist { background: #ffedd5; color: #9a3412; }
-        .meta { font-size: 12px; color: #64748b; margin-top: 6px; }
-        .broadcast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
-        .empty { text-align: center; padding: 30px; color: #64748b; background: #fff; border-radius: 8px; }
-    </style>
-</head>
-<body>
-    <div class="topbar">
-        <div><strong>In-App Notifications &amp; Deadline Alerts</strong> (FR-29)</div>
-        <div>
-            <span>{{ user_name or 'User' }} ({{ role }})</span>
-            <a href="/catalog">Catalog</a>
-            <a href="/exceptions">Exceptions</a>
-            {% if role == 'SystemAdmin' %}
-            <a href="/admin">Admin</a>
-            <a href="/admin/audit-logs">Audit Log</a>
-            {% endif %}
-            <a href="/logout">Logout</a>
-        </div>
+{% extends "base.html" %}
+
+{% block title %}In-App Notifications &amp; Deadline Alerts (FR-29){% endblock %}
+
+{% block head %}
+<style>
+  .notifications-wrap {
+    --nt-card: var(--surface, #ffffff);
+    --nt-text: var(--text, #1e293b);
+    --nt-muted: var(--muted, #64748b);
+    --nt-border: var(--border, #e2e8f0);
+    --nt-input-bg: #ffffff;
+    --nt-primary: #2563eb;
+    --nt-primary-hover: #1d4ed8;
+    --nt-secondary-bg: #e2e8f0;
+    --nt-secondary-text: #1e293b;
+    --nt-success: #059669;
+    --nt-success-hover: #047857;
+    --nt-warn: #d97706;
+    --nt-pill-bg: #dbeafe;
+    --nt-pill-text: #1e40af;
+    --nt-feedback-bg: #dcfce7;
+    --nt-feedback-text: #166534;
+    --nt-unread-bg: #eff6ff;
+    --nt-unread-border: #2563eb;
+    --nt-deadline-bg: #fffbeb;
+    --nt-deadline-border: #d97706;
+    --nt-item-border: #cbd5e1;
+    --nt-badge-bg: #e2e8f0;
+    --nt-badge-text: #334155;
+    --nt-b-deadline-bg: #fef3c7;
+    --nt-b-deadline-text: #92400e;
+    --nt-b-exception-bg: #ede9fe;
+    --nt-b-exception-text: #5b21b6;
+    --nt-b-schedule-bg: #dcfce7;
+    --nt-b-schedule-text: #166534;
+    --nt-b-advisor-bg: #dbeafe;
+    --nt-b-advisor-text: #1e40af;
+    --nt-b-waitlist-bg: #ffedd5;
+    --nt-b-waitlist-text: #9a3412;
+  }
+
+  body.dark .notifications-wrap,
+  html.dark-init .notifications-wrap {
+    --nt-card: #1e293b;
+    --nt-text: #f1f5f9;
+    --nt-muted: #94a3b8;
+    --nt-border: #334155;
+    --nt-input-bg: #0f172a;
+    --nt-secondary-bg: #334155;
+    --nt-secondary-text: #f1f5f9;
+    --nt-warn: #fbbf24;
+    --nt-pill-bg: rgba(59, 130, 246, 0.22);
+    --nt-pill-text: #93c5fd;
+    --nt-feedback-bg: rgba(34, 197, 94, 0.2);
+    --nt-feedback-text: #86efac;
+    --nt-unread-bg: rgba(59, 130, 246, 0.14);
+    --nt-unread-border: #3b82f6;
+    --nt-deadline-bg: rgba(245, 158, 11, 0.14);
+    --nt-deadline-border: #f59e0b;
+    --nt-item-border: #475569;
+    --nt-badge-bg: #334155;
+    --nt-badge-text: #e2e8f0;
+    --nt-b-deadline-bg: rgba(245, 158, 11, 0.22);
+    --nt-b-deadline-text: #fcd34d;
+    --nt-b-exception-bg: rgba(139, 92, 246, 0.24);
+    --nt-b-exception-text: #ddd6fe;
+    --nt-b-schedule-bg: rgba(34, 197, 94, 0.2);
+    --nt-b-schedule-text: #86efac;
+    --nt-b-advisor-bg: rgba(59, 130, 246, 0.22);
+    --nt-b-advisor-text: #93c5fd;
+    --nt-b-waitlist-bg: rgba(249, 115, 22, 0.22);
+    --nt-b-waitlist-text: #fdba74;
+    color-scheme: dark;
+  }
+
+  .nt-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .nt-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--nt-text);
+  }
+
+  .nt-user-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--nt-pill-bg);
+    color: var(--nt-pill-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .notifications-wrap .feedback {
+    background: var(--nt-feedback-bg);
+    color: var(--nt-feedback-text);
+    border: 1px solid var(--nt-feedback-text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .notifications-wrap .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .notifications-wrap .card {
+    background: var(--nt-card);
+    border: 1px solid var(--nt-border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .notifications-wrap .card .label {
+    font-size: 12px;
+    color: var(--nt-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .notifications-wrap .card .value {
+    font-size: 26px;
+    font-weight: 700;
+    margin-top: 6px;
+    color: var(--nt-text);
+  }
+
+  .notifications-wrap .card.warn .value {
+    color: var(--nt-warn);
+  }
+
+  .notifications-wrap .card.unread .value {
+    color: var(--nt-primary);
+  }
+
+  body.dark .notifications-wrap .card.unread .value,
+  html.dark-init .notifications-wrap .card.unread .value {
+    color: #60a5fa;
+  }
+
+  .notifications-wrap .panel {
+    background: var(--nt-card);
+    border: 1px solid var(--nt-border);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    margin-bottom: 18px;
+  }
+
+  .notifications-wrap .panel h3 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+    color: var(--nt-text);
+  }
+
+  .notifications-wrap .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .notifications-wrap .toolbar form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .notifications-wrap .unread-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--nt-text);
+    cursor: pointer;
+  }
+
+  .notifications-wrap select,
+  .notifications-wrap input[type="text"],
+  .notifications-wrap textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--nt-border);
+    border-radius: 6px;
+    font-size: 13px;
+    background: var(--nt-input-bg);
+    color: var(--nt-text);
+  }
+
+  .notifications-wrap .btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .notifications-wrap .btn-primary {
+    background: var(--nt-primary);
+    color: #ffffff;
+  }
+
+  .notifications-wrap .btn-primary:hover {
+    background: var(--nt-primary-hover);
+  }
+
+  .notifications-wrap .btn-secondary {
+    background: var(--nt-secondary-bg);
+    color: var(--nt-secondary-text);
+  }
+
+  .notifications-wrap .btn-success {
+    background: var(--nt-success);
+    color: #ffffff;
+  }
+
+  .notifications-wrap .btn-success:hover {
+    background: var(--nt-success-hover);
+  }
+
+  .notifications-wrap .broadcast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .notifications-wrap .notif-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .notifications-wrap .notif-item {
+    background: var(--nt-card);
+    border: 1px solid var(--nt-border);
+    border-left: 4px solid var(--nt-item-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .notifications-wrap .notif-item.unread {
+    border-left-color: var(--nt-unread-border);
+    background: var(--nt-unread-bg);
+  }
+
+  .notifications-wrap .notif-item.deadline.unread {
+    border-left-color: var(--nt-deadline-border);
+    background: var(--nt-deadline-bg);
+  }
+
+  .notifications-wrap .notif-body {
+    flex: 1;
+    min-width: 240px;
+  }
+
+  .notifications-wrap .notif-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .notifications-wrap .notif-message {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: var(--nt-text);
+  }
+
+  .notifications-wrap .badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-block;
+    background: var(--nt-badge-bg);
+    color: var(--nt-badge-text);
+    text-transform: uppercase;
+  }
+
+  .notifications-wrap .badge-new {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .notifications-wrap .badge-deadline {
+    background: var(--nt-b-deadline-bg);
+    color: var(--nt-b-deadline-text);
+  }
+
+  .notifications-wrap .badge-exception {
+    background: var(--nt-b-exception-bg);
+    color: var(--nt-b-exception-text);
+  }
+
+  .notifications-wrap .badge-schedule {
+    background: var(--nt-b-schedule-bg);
+    color: var(--nt-b-schedule-text);
+  }
+
+  .notifications-wrap .badge-advisor {
+    background: var(--nt-b-advisor-bg);
+    color: var(--nt-b-advisor-text);
+  }
+
+  .notifications-wrap .badge-waitlist {
+    background: var(--nt-b-waitlist-bg);
+    color: var(--nt-b-waitlist-text);
+  }
+
+  .notifications-wrap .meta {
+    font-size: 12px;
+    color: var(--nt-muted);
+    margin-top: 6px;
+  }
+
+  .notifications-wrap .empty {
+    text-align: center;
+    padding: 30px;
+    color: var(--nt-muted);
+    background: var(--nt-card);
+    border: 1px solid var(--nt-border);
+    border-radius: 10px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="notifications-wrap">
+  <div class="nt-header">
+    <h1>In-App Notifications &amp; Deadline Alerts (FR-29)</h1>
+    <span class="nt-user-pill">{{ user_name or 'User' }} ({{ role }})</span>
+  </div>
+
+  {% if feedback %}
+  <div class="feedback">{{ feedback }}</div>
+  {% endif %}
+
+  <div class="cards">
+    <div class="card">
+      <div class="label">Total Notifications</div>
+      <div class="value">{{ summary.total }}</div>
     </div>
-
-    <div class="container">
-        {% if feedback %}
-        <div class="feedback">{{ feedback }}</div>
-        {% endif %}
-
-        <div class="cards">
-            <div class="card">
-                <div class="label">Total Notifications</div>
-                <div class="value">{{ summary.total }}</div>
-            </div>
-            <div class="card unread">
-                <div class="label">Unread</div>
-                <div class="value">{{ summary.unread }}</div>
-            </div>
-            <div class="card warn">
-                <div class="label">Unread Deadline Alerts</div>
-                <div class="value">{{ summary.unread_deadlines }}</div>
-            </div>
-        </div>
-
-        <div class="panel toolbar">
-            <form method="get" action="/notifications">
-                <select name="category">
-                    <option value="">All Categories</option>
-                    {% for cat in categories %}
-                    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
-                    {% endfor %}
-                </select>
-                <label style="font-size: 13px;">
-                    <input type="checkbox" name="unread" value="1" {% if filters.unread_only %}checked{% endif %}>
-                    Unread only
-                </label>
-                <button class="btn btn-primary" type="submit">Filter</button>
-                <a class="btn btn-secondary" href="/notifications">Reset</a>
-            </form>
-
-            <form method="post" action="/notifications/read-all">
-                <button class="btn btn-success" type="submit">Mark All as Read</button>
-            </form>
-        </div>
-
-        {% if can_broadcast %}
-        <div class="panel">
-            <h3 style="margin-top: 0;">Send Deadline / System Alert</h3>
-            <form method="post" action="/notifications/broadcast">
-                <div class="broadcast-grid">
-                    <select name="target_role">
-                        <option value="Student">All Students</option>
-                        <option value="AcademicAdvisor">All Academic Advisors</option>
-                        <option value="ALL">All Users</option>
-                    </select>
-                    <select name="category">
-                        <option value="Deadline">Deadline</option>
-                        <option value="System">System</option>
-                        <option value="Schedule">Schedule</option>
-                    </select>
-                    <input type="text" name="title" placeholder="Alert title..." required maxlength="120">
-                </div>
-                <textarea name="message" rows="2" style="width: 100%; box-sizing: border-box; margin-bottom: 10px;" placeholder="Write deadline details or announcement..." required></textarea>
-                <button class="btn btn-primary" type="submit">Broadcast Alert</button>
-            </form>
-        </div>
-        {% endif %}
-
-        <div class="notif-list">
-            {% for item in notifications %}
-            <div class="notif-item {% if not item.isRead %}unread{% endif %} {{ item.category|lower }}">
-                <div>
-                    <div>
-                        <span class="badge badge-{{ item.category|lower }}">{{ item.category }}</span>
-                        <strong>{{ item.title }}</strong>
-                        {% if not item.isRead %}
-                        <span class="badge" style="background:#2563eb;color:#fff;">NEW</span>
-                        {% endif %}
-                    </div>
-                    <p style="margin: 8px 0 0 0; font-size: 14px;">{{ item.message }}</p>
-                    <div class="meta">Created: {{ item.createdAt }} UTC{% if item.readAt %} &middot; Read: {{ item.readAt }} UTC{% endif %}</div>
-                </div>
-                {% if not item.isRead %}
-                <form method="post" action="/notifications/{{ item.notificationId }}/read">
-                    <button class="btn btn-secondary" type="submit">Mark Read</button>
-                </form>
-                {% endif %}
-            </div>
-            {% else %}
-            <div class="empty">No notifications found.</div>
-            {% endfor %}
-        </div>
+    <div class="card unread">
+      <div class="label">Unread</div>
+      <div class="value">{{ summary.unread }}</div>
     </div>
-</body>
-</html>
+    <div class="card warn">
+      <div class="label">Unread Deadline Alerts</div>
+      <div class="value">{{ summary.unread_deadlines }}</div>
+    </div>
+  </div>
+
+  <div class="panel toolbar">
+    <form method="get" action="/notifications">
+      <select name="category">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <label class="unread-check">
+        <input type="checkbox" name="unread" value="1" {% if filters.unread_only %}checked{% endif %}>
+        Unread only
+      </label>
+      <button class="btn btn-primary" type="submit">Filter</button>
+      <a class="btn btn-secondary" href="/notifications">Reset</a>
+    </form>
+
+    <form method="post" action="/notifications/read-all">
+      <button class="btn btn-success" type="submit">Mark All as Read</button>
+    </form>
+  </div>
+
+  {% if can_broadcast %}
+  <div class="panel">
+    <h3>Send Deadline / System Alert</h3>
+    <form method="post" action="/notifications/broadcast">
+      <div class="broadcast-grid">
+        <select name="target_role">
+          <option value="Student">All Students</option>
+          <option value="AcademicAdvisor">All Academic Advisors</option>
+          <option value="ALL">All Users</option>
+        </select>
+        <select name="category">
+          <option value="Deadline">Deadline</option>
+          <option value="System">System</option>
+          <option value="Schedule">Schedule</option>
+        </select>
+        <input type="text" name="title" placeholder="Alert title..." required maxlength="120">
+      </div>
+      <textarea name="message" rows="2" style="width: 100%; box-sizing: border-box; margin-bottom: 10px;" placeholder="Write deadline details or announcement..." required></textarea>
+      <button class="btn btn-primary" type="submit">Broadcast Alert</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="notif-list">
+    {% for item in notifications %}
+    <div class="notif-item {% if not item.isRead %}unread{% endif %} {{ item.category|lower }}">
+      <div class="notif-body">
+        <div class="notif-title-row">
+          <span class="badge badge-{{ item.category|lower }}">{{ item.category }}</span>
+          <strong>{{ item.title }}</strong>
+          {% if not item.isRead %}
+          <span class="badge badge-new">NEW</span>
+          {% endif %}
+        </div>
+        <p class="notif-message">{{ item.message }}</p>
+        <div class="meta">Created: {{ item.createdAt }} UTC{% if item.readAt %} &middot; Read: {{ item.readAt }} UTC{% endif %}</div>
+      </div>
+      {% if not item.isRead %}
+      <form method="post" action="/notifications/{{ item.notificationId }}/read">
+        <button class="btn btn-secondary" type="submit">Mark Read</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="empty">No notifications found.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
