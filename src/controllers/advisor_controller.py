@@ -1,10 +1,14 @@
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, abort
-from src.database.db import get_db_connection
+from src.repositories.advisor_repository import AdvisorRepository
+from src.repositories.student_repository import StudentRepository
 
 advisor_bp = Blueprint("advisor", __name__)
+advisor_repo = AdvisorRepository()
+student_repo = StudentRepository()
 
 
 def _get_advisor_id():
+    # Return the logged-in advisor ID or block non-advisor users
     if not session.get("user_id"):
         return None
     if session.get("role") != "AcademicAdvisor":
@@ -13,71 +17,29 @@ def _get_advisor_id():
 
 
 def _fetch_advisor_dashboard(advisor_id: str):
-    conn = get_db_connection()
-
-    advisor = conn.execute(
-        """
-        SELECT a.advisorId, a.department, u.name, u.email
-        FROM ACADEMIC_ADVISORS a
-        JOIN USERS u ON a.userId = u.userId
-        WHERE a.advisorId = ?
-        """,
-        (advisor_id,),
-    ).fetchone()
-
+    # Load advisor profile and all advisee schedules via repositories
+    advisor = advisor_repo.get_advisor_profile(advisor_id)
     if not advisor:
-        conn.close()
         return None
 
-    schedule_rows = conn.execute(
-        """
-        SELECT sc.scheduleId, sc.studentId, sc.semester, sc.status, sc.advisorComment,
-               u.name AS studentName, s.major, s.semester AS studentSemester,
-               s.gpa, s.cgpa, s.completedCredits
-        FROM SCHEDULES sc
-        JOIN STUDENTS s ON sc.studentId = s.studentId
-        JOIN USERS u ON s.userId = u.userId
-        WHERE s.advisorId = ?
-        ORDER BY CASE sc.status WHEN 'Pending' THEN 0 ELSE 1 END, sc.scheduleId
-        """,
-        (advisor_id,),
-    ).fetchall()
-
+    schedule_rows = advisor_repo.get_advisee_schedules(advisor_id)
     schedules = []
     for row in schedule_rows:
         item = dict(row)
-        sections = conn.execute(
-            """
-            SELECT cs.sectionId, cs.courseCode, c.courseName, c.credits,
-                   cs.days, cs.timeSlot, cs.room, cs.instructor
-            FROM SCHEDULE_SECTIONS ss
-            JOIN COURSE_SECTIONS cs ON ss.sectionId = cs.sectionId
-            JOIN COURSES c ON cs.courseCode = c.courseCode
-            WHERE ss.scheduleId = ?
-            ORDER BY cs.courseCode, cs.sectionId
-            """,
-            (item["scheduleId"],),
-        ).fetchall()
+
+        # Attach selected sections and calculate unique total credits
+        sections = advisor_repo.get_schedule_sections(item["scheduleId"])
         item["sections"] = [dict(sec) for sec in sections]
 
         unique_courses = {sec["courseCode"]: sec["credits"] for sec in item["sections"]}
         item["totalCredits"] = sum(unique_courses.values())
 
-        records = conn.execute(
-            """
-            SELECT ar.courseCode, c.courseName, c.credits, ar.grade, ar.semester
-            FROM ACADEMIC_RECORDS ar
-            JOIN COURSES c ON ar.courseCode = c.courseCode
-            WHERE ar.studentId = ?
-            ORDER BY ar.semester, ar.courseCode
-            """,
-            (item["studentId"],),
-        ).fetchall()
+        # Attach the student's completed academic records
+        records = student_repo.get_academic_records(item["studentId"], include_record_id=False)
         item["academicRecords"] = [dict(rec) for rec in records]
 
         schedules.append(item)
 
-    conn.close()
     return {"advisor": dict(advisor), "schedules": schedules}
 
 
@@ -122,28 +84,12 @@ def review_schedule():
     if action == "Rejected" and not comment:
         return jsonify({"error": "A feedback comment is required when rejecting a schedule."}), 400
 
-    conn = get_db_connection()
-    existing = conn.execute(
-        """
-        SELECT sc.scheduleId
-        FROM SCHEDULES sc
-        JOIN STUDENTS s ON sc.studentId = s.studentId
-        WHERE sc.scheduleId = ? AND s.advisorId = ?
-        """,
-        (schedule_id, advisor_id),
-    ).fetchone()
-
-    if not existing:
-        conn.close()
+    # Ensure the schedule belongs to one of this advisor's assigned students
+    if not advisor_repo.is_schedule_assigned_to_advisor(schedule_id, advisor_id):
         return jsonify({"error": "Schedule not found or not assigned to this advisor."}), 404
 
     final_comment = comment if comment else "Approved by academic advisor."
-    conn.execute(
-        "UPDATE SCHEDULES SET status = ?, advisorComment = ? WHERE scheduleId = ?",
-        (action, final_comment, schedule_id),
-    )
-    conn.commit()
-    conn.close()
+    advisor_repo.update_schedule_review(schedule_id, action, final_comment)
 
     if request.is_json:
         return jsonify({

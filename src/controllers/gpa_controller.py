@@ -1,8 +1,11 @@
 from flask import Blueprint, render_template, request, jsonify, session, redirect, url_for, abort
-from src.database.db import get_db_connection
 from src.models.user import Student
+from src.repositories.student_repository import StudentRepository
+from src.repositories.course_repository import CourseRepository
 
 gpa_bp = Blueprint("gpa", __name__)
+student_repo = StudentRepository()
+course_repo = CourseRepository()
 
 CURRICULUM_TRACKS = {
     "Software Development": [
@@ -41,40 +44,18 @@ def _get_student_id():
 
 
 def _compute_gpa_and_audit(student_id: str):
-    conn = get_db_connection()
-    student_row = conn.execute(
-        """
-        SELECT s.*, u.name, u.email
-        FROM STUDENTS s
-        JOIN USERS u ON s.userId = u.userId
-        WHERE s.studentId = ?
-        """,
-        (student_id,),
-    ).fetchone()
-
+    # Fetch student profile, academic history, and course catalog via repositories
+    student_row = student_repo.get_student_with_user(student_id)
     if not student_row:
-        conn.close()
         return None
 
-    records = conn.execute(
-        """
-        SELECT ar.recordId, ar.courseCode, c.courseName, c.credits, ar.grade, ar.semester
-        FROM ACADEMIC_RECORDS ar
-        JOIN COURSES c ON ar.courseCode = c.courseCode
-        WHERE ar.studentId = ?
-        ORDER BY ar.semester, ar.courseCode
-        """,
-        (student_id,),
-    ).fetchall()
-
-    all_courses = conn.execute(
-        "SELECT courseCode, courseName, credits FROM COURSES ORDER BY courseCode"
-    ).fetchall()
+    records = student_repo.get_academic_records(student_id, include_record_id=True)
+    all_courses = course_repo.get_all_courses()
     course_map = {row["courseCode"]: dict(row) for row in all_courses}
-    conn.close()
 
     records_list = [dict(r) for r in records]
 
+    # Calculate cumulative GPA and passed courses from academic records
     total_points = 0.0
     total_credits = 0
     passed_codes = set()
@@ -97,6 +78,7 @@ def _compute_gpa_and_audit(student_id: str):
         total_credits if total_credits > 0 else int(student_row["completedCredits"])
     )
 
+    # Compare passed courses against the student's major curriculum track
     major = student_row["major"]
     track_codes = CURRICULUM_TRACKS.get(major, [])
     completed_courses = []
@@ -152,6 +134,8 @@ def gpa_view():
         data=data,
         grade_options=list(GRADE_POINTS.keys()),
     )
+
+
 @gpa_bp.route("/api/gpa/simulate", methods=["POST"])
 def simulate_gpa():
     if not session.get("user_id"):
