@@ -1,131 +1,92 @@
 {% extends "base.html" %}
 {% block title %}Weekly Timetable Builder{% endblock %}
-
 {% block content %}
 <style>
-    :root {
-        --cell-bg: #eff6ff;
-        --cell-border: #bfdbfe;
-    }
-    body.dark {
-        --cell-bg: #172554;
-        --cell-border: #1d4ed8;
-    }
-    .status-bar {
-        background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-        padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;
-        flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
-    }
-    .badge {
-        padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-        display: inline-block;
-    }
-    .badge-Draft { background: #e2e8f0; color: #334155; }
-    body.dark .badge-Draft { background: #334155; color: #e2e8f0; }
-    .badge-Pending { background: #fef3c7; color: #92400e; }
-    .badge-Approved { background: #dcfce7; color: #166534; }
-    .badge-Rejected { background: #fee2e2; color: #991b1b; }
-    .credits-ok { color: var(--success); font-weight: 700; }
-    .credits-warn { color: var(--danger); font-weight: 700; }
-    .btn {
-        padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer;
-        font-weight: 600; font-size: 13px;
-    }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-warning { background: var(--warning); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; padding: 4px 8px; font-size: 11px; }
-    .grid-scroll { overflow-x: auto; }
-    table.timetable { width: 100%; border-collapse: collapse; min-width: 850px; }
-    table.timetable th, table.timetable td {
-        border: 1px solid var(--border); padding: 8px; vertical-align: top; width: 14.5%;
-    }
-    table.timetable th.time-col { width: 13%; background: var(--bg); font-size: 12px; }
-    table.timetable th { background: var(--bg); text-align: center; font-size: 13px; }
-    .sec-block {
-        background: var(--cell-bg); border: 1px solid var(--cell-border);
-        border-radius: 6px; padding: 8px; margin-bottom: 6px; font-size: 12px;
-    }
-    .sec-block strong { display: block; color: var(--primary); font-size: 13px; }
-    .sec-block small { display: block; color: var(--muted); margin: 2px 0 6px; }
-    .filter-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-    table.catalog { width: 100%; border-collapse: collapse; }
-    table.catalog th, table.catalog td {
-        text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 13px;
-    }
-    table.catalog th { color: var(--muted); }
-    .full-tag { color: var(--danger); font-weight: 700; }
-    .open-tag { color: var(--success); font-weight: 600; }
+    :root { --cell-bg:#eff6ff; --cell-border:#bfdbfe; --conflict-bg:#fee2e2; --conflict-border:#dc2626; --warn-bg:#fef3c7; --warn-text:#92400e; --warn-border:#f59e0b; --info-bg:#eff6ff; --info-text:#1e40af; --info-border:#60a5fa; --prof-hl:#fefce8; }
+    body.dark { --cell-bg:#172554; --cell-border:#1d4ed8; --conflict-bg:#450a0a; --conflict-border:#ef4444; --warn-bg:#451a03; --warn-text:#fde68a; --warn-border:#d97706; --info-bg:#172554; --info-text:#bfdbfe; --info-border:#2563eb; --prof-hl:#1e293b; }
+    .status-bar { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 22px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:16px; }
+    .badge { padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; display:inline-block; white-space:nowrap; }
+    .badge-Draft { background:#e2e8f0; color:#334155; } body.dark .badge-Draft { background:#334155; color:#e2e8f0; }
+    .badge-Pending { background:#fef3c7; color:#92400e; } .badge-Approved { background:#dcfce7; color:#166534; } .badge-Rejected { background:#fee2e2; color:#991b1b; }
+    .credits-ok { color:var(--success); font-weight:700; } .credits-warn { color:var(--danger); font-weight:700; }
+    .btn { padding:8px 14px; border-radius:6px; border:none; cursor:pointer; font-weight:600; font-size:13px; display:inline-flex; align-items:center; gap:4px; text-decoration:none; }
+    .btn:disabled, .export-form select:disabled { opacity:0.55; cursor:not-allowed; }
+    .btn-primary { background:var(--primary); color:#fff; } .btn-primary:hover:not(:disabled) { background:var(--primary-hover); }
+    .btn-success { background:var(--success); color:#fff; } .btn-warning { background:var(--warning); color:#fff; }
+    .btn-danger { background:var(--danger); color:#fff; padding:4px 8px; font-size:11px; } .btn-muted { background:var(--bg); color:inherit; border:1px solid var(--border); }
+    .notice-box { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:12px; }
+    .notice-warn { background:var(--warn-bg); color:var(--warn-text); border:1px solid var(--warn-border); }
+    .notice-info { background:var(--info-bg); color:var(--info-text); border:1px solid var(--info-border); }
+    .grid-scroll { overflow-x:auto; }
+    table.timetable { width:100%; border-collapse:collapse; min-width:850px; }
+    table.timetable th, table.timetable td { border:1px solid var(--border); padding:8px; vertical-align:top; width:14.5%; }
+    table.timetable th { background:var(--bg); text-align:center; font-size:13px; } table.timetable th.time-col { width:13%; font-size:12px; }
+    td.drop-cell { transition:background 0.15s, outline 0.15s; min-height:60px; }
+    td.drop-target-active { outline:2px dashed var(--primary); outline-offset:-3px; } td.drop-target-match { background:var(--cell-bg); }
+    .sec-block { background:var(--cell-bg); border:1px solid var(--cell-border); border-radius:6px; padding:8px; margin-bottom:6px; font-size:12px; }
+    .sec-block strong { display:block; color:var(--primary); font-size:13px; } .sec-block small { display:block; color:var(--muted); margin:2px 0 6px; }
+    .sec-conflict { background:var(--conflict-bg) !important; border:2px solid var(--conflict-border) !important; } .sec-conflict strong { color:var(--conflict-border); }
+    .filter-form, .export-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .filter-form { margin-bottom:14px; gap:10px; }
+    .filter-form input[type="text"], .filter-form select, .export-form select { background:var(--bg); color:inherit; border:1px solid var(--border); border-radius:6px; padding:7px 10px; font-size:13px; }
+    table.catalog { width:100%; border-collapse:collapse; min-width:780px; }
+    table.catalog th, table.catalog td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); font-size:13px; } table.catalog th { color:var(--muted); }
+    tr.highlight-prof { background:var(--prof-hl); } tr.draggable-row { cursor:grab; }
+    .drag-handle { color:var(--muted); font-size:14px; margin-right:4px; user-select:none; }
+    .prereq-list { margin-top:4px; display:flex; flex-wrap:wrap; gap:4px; }
+    .full-tag { color:var(--danger); font-weight:700; } .open-tag { color:var(--success); font-weight:600; }
+    .empty-msg { padding:18px; text-align:center; color:var(--muted); font-size:14px; }
 </style>
 
-<div class="page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-    <div>
-        <h1 style="margin:0;">Weekly Timetable Builder</h1>
-        <p class="subtitle" style="margin:4px 0 0;">
-            Active Student: <strong>{{ student.name }}</strong> ({{ student.studentId }})
-        </p>
-    </div>
+<div style="margin-bottom:16px;">
+    <h1 style="margin:0;">Weekly Timetable Builder</h1>
+    <p class="subtitle" style="margin:4px 0 0;">Active Student: <strong>{{ student.name }}</strong> ({{ student.studentId }}) | Year {{ student_year }}</p>
 </div>
-
 <div class="status-bar">
     <div>
-        <strong>{{ student.name }}</strong> ({{ student.studentId }}) |
-        Major: <strong>{{ student.major }}</strong> |
-        Semester: <strong>{{ schedule.semester }}</strong> |
+        <strong>{{ student.name }}</strong> ({{ student.studentId }}) | Major: <strong>{{ student.major }}</strong> | Semester: <strong>{{ schedule.semester }}</strong> |
         Status: <span class="badge badge-{{ schedule.status }}">{{ schedule.status }}</span>
-        {% if schedule.advisorComment %}
-            <div style="margin-top: 6px; font-size: 13px; color: var(--danger);">
-                Advisor Comment: {{ schedule.advisorComment }}
-            </div>
-        {% endif %}
+        {% if schedule.advisorComment %}<div style="margin-top:6px; font-size:13px; color:var(--danger);">Advisor Comment: {{ schedule.advisorComment }}</div>{% endif %}
     </div>
-    <div style="display: flex; gap: 18px; align-items: center;">
+    <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
         <div>
-            Registered Credits:
-            <span class="{% if 12 <= total_credits <= 18 %}credits-ok{% else %}credits-warn{% endif %}">
-                {{ total_credits }} / 18 Cr
-            </span>
-            <small style="color: var(--muted); display: block;">(Allowed: 12 - 18 Cr)</small>
+            Registered Credits: <span class="{% if 12 <= total_credits <= 18 %}credits-ok{% else %}credits-warn{% endif %}">{{ total_credits }} / 18 Cr</span>
+            <small style="color:var(--muted); display:block;">(Allowed: 12 - 18 Cr)</small>
         </div>
-        <form method="POST" action="/schedule/submit">
-            <button type="submit" class="btn btn-success">Submit to Advisor</button>
+        <form method="GET" action="/timetable/export" class="export-form">
+            <select name="orientation" aria-label="PDF Orientation" {% if not current_sections %}disabled{% endif %}>
+                <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+            </select>
+            <button type="submit" class="btn btn-primary" {% if not current_sections %}disabled title="Add at least one course to enable PDF export."{% endif %}>Export PDF</button>
         </form>
+        <form method="POST" action="/schedule/submit"><button type="submit" class="btn btn-success">Submit to Advisor</button></form>
     </div>
 </div>
+{% if not current_sections %}<div class="notice-box notice-info">Your timetable is empty — add courses below (or drag &amp; drop them onto the grid) to enable PDF export.</div>{% endif %}
+{% if travel_warnings %}<div class="notice-box notice-warn"><strong>Travel Time Notice (Non-blocking):</strong><ul style="margin:6px 0 0 18px; padding:0;">{% for w in travel_warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
 
 <div class="card">
-    <h2>Weekly Timetable Grid (Sat - Thu | 8:00 AM - 6:00 PM)</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2 style="margin:0 0 12px;">Weekly Timetable Grid (Sat - Thu | 8:00 AM - 10:00 PM)</h2>
+        <small style="color:var(--muted); margin-bottom:12px;">Tip: Drag an eligible section below onto the grid, or click <strong>+ Add</strong>.</small>
+    </div>
     <div class="grid-scroll">
         <table class="timetable">
-            <thead>
-                <tr>
-                    <th class="time-col">Time Slot</th>
-                    {% for day in days %}
-                        <th>{{ day }}</th>
-                    {% endfor %}
-                </tr>
-            </thead>
+            <thead><tr><th class="time-col">Time Slot</th>{% for day in days %}<th>{{ day }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% for slot in time_slots %}
-                    <tr>
-                        <th class="time-col">{{ slot }}</th>
-                        {% for day in days %}
-                            <td>
-                                {% for sec in grid[slot][day] %}
-                                    <div class="sec-block">
-                                        <strong>{{ sec.sectionId }}</strong>
-                                        <span>{{ sec.courseName }}</span>
-                                        <small>{{ sec.room }} | {{ sec.instructor }}</small>
-                                        <form method="POST" action="/schedule/remove">
-                                            <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
-                                            <button type="submit" class="btn btn-danger">Remove</button>
-                                        </form>
-                                    </div>
-                                {% endfor %}
-                            </td>
+                <tr>
+                    <th class="time-col">{{ slot }}</th>
+                    {% for day in days %}
+                    <td class="drop-cell" data-day="{{ day }}" data-slot="{{ slot }}">
+                        {% for sec in grid[slot][day] %}
+                        <div class="sec-block {% if sec.sectionId in conflict_section_ids %}sec-conflict{% endif %}">
+                            <strong>{{ sec.sectionId }}</strong><span>{{ sec.courseName }}</span><small>{{ sec.room }} | {{ sec.instructor }}</small>
+                            <form method="POST" action="/schedule/remove"><input type="hidden" name="section_id" value="{{ sec.sectionId }}"><button type="submit" class="btn btn-danger">Remove</button></form>
+                        </div>
                         {% endfor %}
-                    </tr>
+                    </td>
+                    {% endfor %}
+                </tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -135,101 +96,99 @@
 {% if waitlist_entries %}
 <div class="card">
     <h2>My Active Waitlist Entries</h2>
-    <table class="catalog">
-        <thead>
-            <tr>
-                <th>Section</th>
-                <th>Course</th>
-                <th>Schedule</th>
-                <th>Priority Score</th>
-                <th>Status</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for wl in waitlist_entries %}
+    <div class="grid-scroll">
+        <table class="catalog">
+            <thead><tr><th>Section</th><th>Course</th><th>Schedule</th><th>Priority Score</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+                {% for wl in waitlist_entries %}
                 <tr>
-                    <td><strong>{{ wl.sectionId }}</strong></td>
-                    <td>{{ wl.courseName }}</td>
-                    <td>{{ wl.days }} {{ wl.timeSlot }}</td>
-                    <td><strong>{{ wl.priorityScore }}</strong></td>
-                    <td><span class="badge badge-Pending">{{ wl.status }}</span></td>
-                    <td>
-                        <form method="POST" action="/schedule/waitlist/leave">
-                            <input type="hidden" name="entry_id" value="{{ wl.entryId }}">
-                            <button type="submit" class="btn btn-danger">Leave</button>
-                        </form>
-                    </td>
+                    <td><strong>{{ wl.sectionId }}</strong></td><td>{{ wl.courseName }}</td><td>{{ wl.days }} {{ wl.timeSlot }}</td>
+                    <td><strong>{{ wl.priorityScore }}</strong></td><td><span class="badge badge-Pending">{{ wl.status }}</span></td>
+                    <td><form method="POST" action="/schedule/waitlist/leave"><input type="hidden" name="entry_id" value="{{ wl.entryId }}"><button type="submit" class="btn btn-danger">Leave</button></form></td>
                 </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% endif %}
 
 <div class="card">
     <h2>Available Course Sections (Add to Schedule or Join Waitlist)</h2>
     <form method="GET" action="/timetable" class="filter-form">
-        <input type="text" name="q" value="{{ search_query }}" placeholder="Search code, title, instructor..." style="min-width: 260px;">
-        <label style="font-size: 13px; cursor: pointer;">
-            <input type="checkbox" name="no_thursday" value="1" {% if no_thursday %}checked{% endif %}>
-            No Thursday
-        </label>
-        <button type="submit" class="btn btn-primary">Filter</button>
-        <a href="/timetable" style="font-size: 13px; color: var(--muted); text-decoration: none;">Reset</a>
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search code, title, instructor..." style="min-width:220px;">
+        <select name="dept" aria-label="Filter by Department"><option value="">Dept: All</option>{% for d in dept_options %}<option value="{{ d }}" {% if selected_dept == d %}selected{% endif %}>Dept: {{ d }}</option>{% endfor %}</select>
+        <select name="year" aria-label="Filter by Year"><option value="">Year: All</option>{% for y in year_options %}<option value="{{ y }}" {% if selected_year == (y | string) %}selected{% endif %}>Year {{ y }}</option>{% endfor %}</select>
+        <select name="instructor" aria-label="Filter by Instructor"><option value="">Prof: All</option>{% for p in instructor_options %}<option value="{{ p }}" {% if selected_instructor == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+        <label style="font-size:13px; cursor:pointer;"><input type="checkbox" name="no_thursday" value="1" {% if no_thursday %}checked{% endif %}> No Thursday</label>
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a href="/timetable" class="btn btn-muted">Clear</a>
     </form>
-
+    {% if instructor_all_full %}<div class="notice-box notice-warn">All sections for this instructor are currently full. You can join a waitlist below.</div>{% endif %}
+    {% if not available_sections %}
+        <div class="empty-msg">No courses found matching your filters.<div style="margin-top:10px;"><a href="/timetable" class="btn btn-muted">Clear Filters</a></div></div>
+    {% else %}
     <div class="grid-scroll">
         <table class="catalog">
-            <thead>
-                <tr>
-                    <th>Section ID</th>
-                    <th>Course</th>
-                    <th>Cr</th>
-                    <th>Day & Time</th>
-                    <th>Room</th>
-                    <th>Instructor</th>
-                    <th>Seats</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Section ID</th><th>Course &amp; Rules</th><th>Cr</th><th>Day &amp; Time</th><th>Room</th><th>Instructor</th><th>Seats</th><th>Action</th></tr></thead>
             <tbody>
                 {% for sec in available_sections %}
-                    <tr>
-                        <td><strong>{{ sec.sectionId }}</strong></td>
-                        <td>{{ sec.courseCode }} - {{ sec.courseName }}</td>
-                        <td>{{ sec.credits }}</td>
-                        <td>{{ sec.days }} | {{ sec.timeSlot }}</td>
-                        <td>{{ sec.room }}</td>
-                        <td>{{ sec.instructor }}</td>
-                        <td>
-                            {% if sec.enrolledCount >= sec.capacity %}
-                                <span class="full-tag">Full ({{ sec.enrolledCount }}/{{ sec.capacity }})</span>
-                            {% else %}
-                                <span class="open-tag">{{ sec.enrolledCount }}/{{ sec.capacity }}</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if sec.sectionId in registered_section_ids %}
-                                <span class="badge badge-Approved">Added</span>
-                            {% elif sec.sectionId in waitlisted_section_ids %}
-                                <span class="badge badge-Pending">Waitlisted</span>
-                            {% elif sec.enrolledCount >= sec.capacity %}
-                                <form method="POST" action="/schedule/waitlist">
-                                    <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
-                                    <button type="submit" class="btn btn-warning">Join Waitlist</button>
-                                </form>
-                            {% else %}
-                                <form method="POST" action="/schedule/add">
-                                    <input type="hidden" name="section_id" value="{{ sec.sectionId }}">
-                                    <button type="submit" class="btn btn-primary">+ Add</button>
-                                </form>
-                            {% endif %}
-                        </td>
-                    </tr>
+                <tr class="{% if sec.sectionId in conflict_section_ids %}sec-conflict{% elif selected_instructor and sec.instructor == selected_instructor %}highlight-prof{% endif %} {% if sec.can_drag %}draggable-row{% endif %}"
+                    {% if sec.can_drag %}draggable="true" data-section-id="{{ sec.sectionId }}" data-days="{{ sec.days }}" data-slot="{{ sec.grid_slot }}" title="Drag onto the timetable grid or click + Add"{% endif %}>
+                    <td>
+                        {% if sec.can_drag %}<span class="drag-handle" aria-hidden="true">&#8942;&#8942;</span>{% endif %}<strong>{{ sec.sectionId }}</strong>
+                        {% if sec.course_year %}<div><small style="color:var(--muted);">{{ sec.department }} | Year {{ sec.course_year }}</small></div>{% endif %}
+                    </td>
+                    <td>
+                        {{ sec.courseCode }} - {{ sec.courseName }}
+                        {% if sec.prereq_items %}
+                        <div class="prereq-list">
+                            {% for pr in sec.prereq_items %}
+                            <span class="badge {% if pr.met %}badge-Approved{% else %}badge-Rejected{% endif %}" title="{{ pr.type }} {{ 'satisfied' if pr.met else 'missing (grade C or higher required)' }}">{{ 'Prereq' if pr.type == 'Prerequisite' else 'Coreq' }}: {{ pr.code }} {% if pr.met %}&#10003;{% else %}&#10007;{% endif %}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td>{{ sec.credits }}</td><td>{{ sec.days }} | {{ sec.timeSlot }}</td><td>{{ sec.room }}</td><td>{{ sec.instructor }}</td>
+                    <td>{% if sec.is_full %}<span class="full-tag">Full ({{ sec.enrolledCount }}/{{ sec.capacity }})</span>{% else %}<span class="open-tag">{{ sec.enrolledCount }}/{{ sec.capacity }}</span>{% endif %}</td>
+                    <td>
+                        {% if sec.sectionId in registered_section_ids %}<span class="badge badge-Approved">Added</span>
+                        {% elif sec.sectionId in waitlisted_section_ids %}<span class="badge badge-Pending">Waitlisted</span>
+                        {% elif sec.is_full %}<form method="POST" action="/schedule/waitlist"><input type="hidden" name="section_id" value="{{ sec.sectionId }}"><button type="submit" class="btn btn-warning">Join Waitlist</button></form>
+                        {% elif sec.senior_restricted %}<button type="button" class="btn btn-danger" disabled title="Restricted to Senior (Year 4) students">Senior Only</button>
+                        {% elif sec.missing_prereqs %}<button type="button" class="btn btn-danger" disabled title="Missing prerequisite (grade C or higher): {{ sec.missing_prereqs | join(', ') }}">Prereq Miss</button>
+                        {% elif sec.needs_lec_first %}<form method="POST" action="/schedule/add"><input type="hidden" name="section_id" value="{{ sec.sectionId }}"><button type="submit" class="btn btn-warning" title="Add a Lecture (LEC) section for {{ sec.courseCode }} first">Add Lec 1st</button></form>
+                        {% else %}<form method="POST" action="/schedule/add"><input type="hidden" name="section_id" value="{{ sec.sectionId }}"><button type="submit" class="btn btn-primary">+ Add</button></form>{% endif %}
+                    </td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% endif %}
 </div>
+
+<form id="dnd-add-form" method="POST" action="/schedule/add" style="display:none;"><input type="hidden" name="section_id" id="dnd-section-id"></form>
+<script>
+(() => {
+    const cells = document.querySelectorAll("td.drop-cell");
+    const clear = () => cells.forEach(c => c.classList.remove("drop-target-active", "drop-target-match"));
+    document.querySelectorAll("tr.draggable-row").forEach(row => {
+        row.addEventListener("dragstart", e => {
+            const days = (row.dataset.days || "").replace(/\//g, ",").split(",").map(d => d.trim());
+            e.dataTransfer.setData("text/plain", row.dataset.sectionId || "");
+            cells.forEach(c => { c.classList.add("drop-target-active"); if (days.includes(c.dataset.day) && c.dataset.slot === row.dataset.slot) c.classList.add("drop-target-match"); });
+        });
+        row.addEventListener("dragend", clear);
+    });
+    cells.forEach(c => {
+        c.addEventListener("dragover", e => e.preventDefault());
+        c.addEventListener("drop", e => {
+            e.preventDefault(); clear();
+            const id = e.dataTransfer.getData("text/plain");
+            if (id) { document.getElementById("dnd-section-id").value = id; document.getElementById("dnd-add-form").submit(); }
+        });
+    });
+})();
+</script>
 {% endblock %}
