@@ -19,6 +19,8 @@ from src.controllers.schedule_controller import schedule_bp
 from src.controllers.gpa_controller import gpa_bp
 from src.controllers.advisor_controller import advisor_bp
 from src.controllers.admin_controller import admin_bp
+# FR-25: Admin user management (Students & Academic Advisors)
+from src.controllers.user_mgmt_blueprint import user_mgmt_bp
 from src.controllers.analytics_controller import analytics_bp
 from src.controllers.workflow_blueprint import workflow_bp
 from src.controllers.audit_blueprint import audit_bp, register_audit_hooks
@@ -95,11 +97,12 @@ def create_app(config_name=None, test_config=None):
     ):
         DatabaseConnection.configure(app.config["DB_PATH"])
 
-    # Register all 10 domain-based Flask Blueprints (Bonus 1A)
+    # Register all 11 domain-based Flask Blueprints (Bonus 1A + FR-25)
     for bp in (
         auth_bp,
         catalog_bp,
         admin_bp,
+        user_mgmt_bp,
         schedule_bp,
         gpa_bp,
         advisor_bp,

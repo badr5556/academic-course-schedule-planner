@@ -1,0 +1,506 @@
+{% extends "base.html" %}
+
+{% block title %}User Management (FR-25) — Academic Course Schedule Planner{% endblock %}
+
+{% block head %}
+<style>
+  /* Local color tokens for light mode */
+  .users-wrap {
+    --um-card: var(--surface, #ffffff);
+    --um-text: var(--text, #1e293b);
+    --um-muted: var(--muted, #64748b);
+    --um-border: var(--border, #e2e8f0);
+    --um-head: #f8fafc;
+    --um-input-bg: #ffffff;
+    --um-primary: #2563eb;
+    --um-primary-hover: #1d4ed8;
+    --um-danger: #dc2626;
+    --um-danger-hover: #b91c1c;
+    --um-secondary-bg: #e2e8f0;
+    --um-secondary-text: #1e293b;
+    --um-pill-bg: #dbeafe;
+    --um-pill-text: #1e40af;
+    --um-sub-bg: #f8fafc;
+  }
+
+  /* Dark mode color overrides synced with base.html theme toggle */
+  body.dark .users-wrap,
+  html.dark-init .users-wrap {
+    --um-card: #1e293b;
+    --um-text: #f1f5f9;
+    --um-muted: #94a3b8;
+    --um-border: #334155;
+    --um-head: #0f172a;
+    --um-input-bg: #0f172a;
+    --um-secondary-bg: #334155;
+    --um-secondary-text: #f1f5f9;
+    --um-pill-bg: rgba(59, 130, 246, 0.22);
+    --um-pill-text: #93c5fd;
+    --um-sub-bg: #0f172a;
+    color-scheme: dark;
+  }
+
+  /* Page header and status badges */
+  .um-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .um-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--um-text);
+  }
+
+  .um-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .um-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--um-pill-bg);
+    color: var(--um-pill-text);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .um-api-link {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--um-border);
+    background: var(--um-card);
+    color: var(--um-text);
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  .um-api-link:hover {
+    border-color: var(--um-primary);
+    color: var(--um-primary);
+  }
+
+  /* Summary KPI cards */
+  .um-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .um-kpi {
+    background: var(--um-card);
+    border: 1px solid var(--um-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+
+  .um-kpi .label {
+    font-size: 0.78rem;
+    color: var(--um-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .um-kpi .value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-top: 6px;
+    color: var(--um-text);
+  }
+
+  /* Cards, forms, and inputs */
+  .um-card {
+    background: var(--um-card);
+    border: 1px solid var(--um-border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  .um-card h2 {
+    margin: 0 0 14px;
+    font-size: 1.12rem;
+    color: var(--um-text);
+    border-bottom: 1px solid var(--um-border);
+    padding-bottom: 8px;
+  }
+
+  .um-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .users-wrap label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--um-muted);
+    margin-bottom: 4px;
+  }
+
+  .users-wrap input,
+  .users-wrap select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--um-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    background: var(--um-input-bg);
+    color: var(--um-text);
+    font-size: 0.88rem;
+  }
+
+  /* Buttons */
+  .um-btn {
+    padding: 7px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #ffffff;
+  }
+
+  .um-btn-primary {
+    background: var(--um-primary);
+  }
+
+  .um-btn-primary:hover {
+    background: var(--um-primary-hover);
+  }
+
+  .um-btn-danger {
+    background: var(--um-danger);
+  }
+
+  .um-btn-danger:hover {
+    background: var(--um-danger-hover);
+  }
+
+  /* Data tables and expandable row actions */
+  .um-table-wrap {
+    overflow-x: auto;
+  }
+
+  .users-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .users-wrap th,
+  .users-wrap td {
+    padding: 10px;
+    border-bottom: 1px solid var(--um-border);
+    text-align: left;
+    vertical-align: top;
+    color: var(--um-text);
+  }
+
+  .users-wrap th {
+    background: var(--um-head);
+    color: var(--um-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  .um-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 180px;
+  }
+
+  .um-actions details {
+    border: 1px solid var(--um-border);
+    border-radius: 6px;
+    background: var(--um-sub-bg);
+    padding: 4px 8px;
+  }
+
+  .um-actions summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--um-text);
+    padding: 3px 0;
+  }
+
+  .um-actions details[open] {
+    padding: 10px;
+    min-width: 240px;
+  }
+
+  .um-mini-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .um-empty {
+    color: var(--um-muted);
+    margin: 6px 0 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="users-wrap">
+  <!-- Header bar with title, 2FA notice, and JSON API shortcut -->
+  <div class="um-header">
+    <h1>User Account Management (FR-25)</h1>
+    <div class="um-badges">
+      <span class="um-pill">2FA Required for Changes</span>
+      <a class="um-api-link" href="/api/admin/users" target="_blank">JSON API</a>
+    </div>
+  </div>
+
+  <!-- High-level account counts -->
+  <div class="um-kpi-grid">
+    <div class="um-kpi">
+      <div class="label">Total Students</div>
+      <div class="value">{{ students|length }}</div>
+    </div>
+    <div class="um-kpi">
+      <div class="label">Total Advisors</div>
+      <div class="value">{{ advisors|length }}</div>
+    </div>
+    <div class="um-kpi">
+      <div class="label">Avg Student CGPA</div>
+      <div class="value">{{ "%.2f"|format(avg_cgpa) }}</div>
+    </div>
+  </div>
+
+  <!-- Form: Create a new Student account (requires Admin 2FA) -->
+  <section class="um-card">
+    <h2>Add New Student</h2>
+    <form method="POST" action="/admin/users/students/add">
+      <div class="um-form-grid">
+        <div>
+          <label for="st-id">Student ID</label>
+          <input id="st-id" type="text" name="studentId" required maxlength="20" placeholder="e.g. STU099">
+        </div>
+        <div>
+          <label for="st-name">Full Name</label>
+          <input id="st-name" type="text" name="name" required maxlength="100" placeholder="Student name">
+        </div>
+        <div>
+          <label for="st-email">Email</label>
+          <input id="st-email" type="email" name="email" required maxlength="120" placeholder="student@zewailcity.edu.eg">
+        </div>
+        <div>
+          <label for="st-pass">Password</label>
+          <input id="st-pass" type="password" name="password" required minlength="6" placeholder="Min 6 chars">
+        </div>
+        <div>
+          <label for="st-advisor">Advisor</label>
+          <select id="st-advisor" name="advisorId" required>
+            {% for a in advisors %}
+            <option value="{{ a.advisorId }}">{{ a.advisorId }} - {{ a.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="st-major">Major</label>
+          <input id="st-major" type="text" name="major" required maxlength="50" placeholder="e.g. CSAI">
+        </div>
+        <div>
+          <label for="st-sem">Semester (1-8)</label>
+          <input id="st-sem" type="number" name="semester" min="1" max="8" value="1" required>
+        </div>
+        <div>
+          <label for="st-gpa">Term GPA</label>
+          <input id="st-gpa" type="number" name="gpa" min="0" max="4" step="0.01" value="0.00" required>
+        </div>
+        <div>
+          <label for="st-cgpa">CGPA</label>
+          <input id="st-cgpa" type="number" name="cgpa" min="0" max="4" step="0.01" value="0.00" required>
+        </div>
+        <div>
+          <label for="st-credits">Completed Credits</label>
+          <input id="st-credits" type="number" name="completedCredits" min="0" value="0" required>
+        </div>
+        <div>
+          <label for="st-2fa">Admin 2FA Code</label>
+          <input id="st-2fa" type="password" name="two_fa_code" required placeholder="Enter 2FA code">
+        </div>
+      </div>
+      <button type="submit" class="um-btn um-btn-primary">Add Student</button>
+    </form>
+  </section>
+
+  <!-- Table: Existing Students with inline Edit and Delete panels -->
+  <section class="um-card">
+    <h2>Students Directory</h2>
+    {% if not students %}
+      <p class="um-empty">No student accounts found.</p>
+    {% else %}
+    <div class="um-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name / Email</th>
+            <th>Major &amp; Sem</th>
+            <th>Advisor</th>
+            <th>GPA / CGPA / Credits</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr>
+            <td><strong>{{ s.studentId }}</strong></td>
+            <td>{{ s.name }}<br><small style="color: var(--um-muted);">{{ s.email }}</small></td>
+            <td>{{ s.major }}<br><small style="color: var(--um-muted);">Semester {{ s.semester }}</small></td>
+            <td>{{ s.advisorName or '-' }}<br><small style="color: var(--um-muted);">{{ s.advisorId }}</small></td>
+            <td>{{ "%.2f"|format(s.gpa) }} / {{ "%.2f"|format(s.cgpa) }}<br><small style="color: var(--um-muted);">{{ s.completedCredits }} cr</small></td>
+            <td>
+              <div class="um-actions">
+                <!-- Expandable Edit form (password stays unchanged if left empty) -->
+                <details>
+                  <summary>Edit</summary>
+                  <form method="POST" action="/admin/users/students/{{ s.studentId }}/edit" class="um-mini-grid">
+                    <input type="text" name="name" value="{{ s.name }}" required placeholder="Name">
+                    <input type="email" name="email" value="{{ s.email }}" required placeholder="Email">
+                    <input type="password" name="password" placeholder="New password (optional)">
+                    <select name="advisorId" required>
+                      {% for a in advisors %}
+                      <option value="{{ a.advisorId }}" {% if a.advisorId == s.advisorId %}selected{% endif %}>{{ a.advisorId }} - {{ a.name }}</option>
+                      {% endfor %}
+                    </select>
+                    <input type="text" name="major" value="{{ s.major }}" required placeholder="Major">
+                    <input type="number" name="semester" min="1" max="8" value="{{ s.semester }}" required>
+                    <input type="number" name="gpa" min="0" max="4" step="0.01" value="{{ '%.2f'|format(s.gpa) }}" required>
+                    <input type="number" name="cgpa" min="0" max="4" step="0.01" value="{{ '%.2f'|format(s.cgpa) }}" required>
+                    <input type="number" name="completedCredits" min="0" value="{{ s.completedCredits }}" required>
+                    <input type="password" name="two_fa_code" required placeholder="Admin 2FA code">
+                    <button type="submit" class="um-btn um-btn-primary">Save Changes</button>
+                  </form>
+                </details>
+                <!-- Expandable Delete confirmation form with 2FA -->
+                <details>
+                  <summary style="color: var(--um-danger);">Delete</summary>
+                  <form method="POST" action="/admin/users/students/{{ s.studentId }}/delete" class="um-mini-grid">
+                    <input type="password" name="two_fa_code" required placeholder="Admin 2FA code">
+                    <button type="submit" class="um-btn um-btn-danger">Confirm Delete</button>
+                  </form>
+                </details>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Form: Create a new Academic Advisor account (requires Admin 2FA) -->
+  <section class="um-card">
+    <h2>Add New Academic Advisor</h2>
+    <form method="POST" action="/admin/users/advisors/add">
+      <div class="um-form-grid">
+        <div>
+          <label for="adv-id">Advisor ID</label>
+          <input id="adv-id" type="text" name="advisorId" required maxlength="20" placeholder="e.g. ADV010">
+        </div>
+        <div>
+          <label for="adv-name">Full Name</label>
+          <input id="adv-name" type="text" name="name" required maxlength="100" placeholder="Dr. Name">
+        </div>
+        <div>
+          <label for="adv-email">Email</label>
+          <input id="adv-email" type="email" name="email" required maxlength="120" placeholder="advisor@zewailcity.edu.eg">
+        </div>
+        <div>
+          <label for="adv-pass">Password</label>
+          <input id="adv-pass" type="password" name="password" required minlength="6" placeholder="Min 6 chars">
+        </div>
+        <div>
+          <label for="adv-dept">Department</label>
+          <input id="adv-dept" type="text" name="department" required maxlength="50" placeholder="e.g. CSAI">
+        </div>
+        <div>
+          <label for="adv-2fa">Admin 2FA Code</label>
+          <input id="adv-2fa" type="password" name="two_fa_code" required placeholder="Enter 2FA code">
+        </div>
+      </div>
+      <button type="submit" class="um-btn um-btn-primary">Add Advisor</button>
+    </form>
+  </section>
+
+  <!-- Table: Existing Academic Advisors with inline Edit and Delete panels -->
+  <section class="um-card">
+    <h2>Academic Advisors Directory</h2>
+    {% if not advisors %}
+      <p class="um-empty">No advisor accounts found.</p>
+    {% else %}
+    <div class="um-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name / Email</th>
+            <th>Department</th>
+            <th>Assigned Students</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in advisors %}
+          <tr>
+            <td><strong>{{ a.advisorId }}</strong></td>
+            <td>{{ a.name }}<br><small style="color: var(--um-muted);">{{ a.email }}</small></td>
+            <td>{{ a.department }}</td>
+            <td>{{ a.student_count }}</td>
+            <td>
+              <div class="um-actions">
+                <!-- Expandable Edit form (password stays unchanged if left empty) -->
+                <details>
+                  <summary>Edit</summary>
+                  <form method="POST" action="/admin/users/advisors/{{ a.advisorId }}/edit" class="um-mini-grid">
+                    <input type="text" name="name" value="{{ a.name }}" required placeholder="Name">
+                    <input type="email" name="email" value="{{ a.email }}" required placeholder="Email">
+                    <input type="password" name="password" placeholder="New password (optional)">
+                    <input type="text" name="department" value="{{ a.department }}" required placeholder="Department">
+                    <input type="password" name="two_fa_code" required placeholder="Admin 2FA code">
+                    <button type="submit" class="um-btn um-btn-primary">Save Changes</button>
+                  </form>
+                </details>
+                <!-- Expandable Delete confirmation form with 2FA -->
+                <details>
+                  <summary style="color: var(--um-danger);">Delete</summary>
+                  <form method="POST" action="/admin/users/advisors/{{ a.advisorId }}/delete" class="um-mini-grid">
+                    <input type="password" name="two_fa_code" required placeholder="Admin 2FA code">
+                    <button type="submit" class="um-btn um-btn-danger">Confirm Delete</button>
+                  </form>
+                </details>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
