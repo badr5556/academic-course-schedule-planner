@@ -33,6 +33,8 @@
           <a href="/notifications" class="{% if request.path == '/notifications' %}active{% endif %}">Notifications</a>
         {% elif role == 'SystemAdmin' %}
           <a href="/admin" class="{% if request.path == '/admin' %}active{% endif %}">Admin Portal</a>
+          <!-- Link to FR-25 Student & Advisor CRUD page -->
+          <a href="/admin/users" class="{% if request.path == '/admin/users' %}active{% endif %}">Users</a>
           <a href="/admin/analytics" class="{% if request.path == '/admin/analytics' %}active{% endif %}">Analytics</a>
           <a href="/admin/advisors/workload" class="{% if request.path == '/admin/advisors/workload' %}active{% endif %}">Workload</a>
           <a href="/admin/audit-logs" class="{% if request.path == '/admin/audit-logs' %}active{% endif %}">Audit Logs</a>
