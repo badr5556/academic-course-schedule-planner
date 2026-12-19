@@ -1,12 +1,14 @@
 -- ============================================================================
--- Academic Course & Schedule Planner (CSAI 203 - Phase 4)
--- Relational Database Schema (3NF) - 11 Tables
+-- Academic Course & Schedule Planner (CSAI 203 - Phase 4 & Bonus)
+-- Relational Database Schema (3NF) - 13 Tables (11 Core + 2 Bonus)
 -- Strictly aligned with PHASE 3 & CSAI 202 SQL DDL Standards
 -- ============================================================================
 
 PRAGMA foreign_keys = ON;
 
 -- Drop tables in reverse dependency order for clean re-initialization
+DROP TABLE IF EXISTS ADVISOR_REASSIGNMENT_LOG;
+DROP TABLE IF EXISTS EXCEPTION_REQUESTS;
 DROP TABLE IF EXISTS WAITLIST_ENTRIES;
 DROP TABLE IF EXISTS ACADEMIC_RECORDS;
 DROP TABLE IF EXISTS SCHEDULE_SECTIONS;
@@ -155,4 +157,42 @@ CREATE TABLE WAITLIST_ENTRIES (
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (sectionId) REFERENCES COURSE_SECTIONS(sectionId)
         ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- 12. EXCEPTION_REQUESTS Table (Bonus FR-27)
+CREATE TABLE EXCEPTION_REQUESTS (
+    requestId        VARCHAR(36) NOT NULL,
+    studentId        VARCHAR(20) NOT NULL,
+    advisorId        VARCHAR(20),
+    requestType      VARCHAR(30) NOT NULL CHECK (requestType IN ('CreditOverload', 'PrerequisiteWaiver', 'ClosedSectionOverride')),
+    courseCode       VARCHAR(15),
+    requestedCredits INT,
+    reason           TEXT NOT NULL,
+    status           VARCHAR(20) NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+    strategyUsed     VARCHAR(60),
+    strategySummary  TEXT,
+    decisionNote     TEXT,
+    decidedBy        VARCHAR(36),
+    createdAt        DATETIME NOT NULL,
+    decidedAt        DATETIME,
+    PRIMARY KEY (requestId),
+    FOREIGN KEY (studentId) REFERENCES STUDENTS(studentId) ON DELETE CASCADE,
+    FOREIGN KEY (advisorId) REFERENCES ACADEMIC_ADVISORS(advisorId) ON DELETE SET NULL,
+    FOREIGN KEY (decidedBy) REFERENCES USERS(userId) ON DELETE SET NULL
+);
+
+-- 13. ADVISOR_REASSIGNMENT_LOG Table (Bonus FR-28)
+CREATE TABLE ADVISOR_REASSIGNMENT_LOG (
+    logId        VARCHAR(36) NOT NULL,
+    studentId    VARCHAR(20) NOT NULL,
+    oldAdvisorId VARCHAR(20) NOT NULL,
+    newAdvisorId VARCHAR(20) NOT NULL,
+    reassignedBy VARCHAR(36) NOT NULL,
+    reason       TEXT,
+    reassignedAt DATETIME NOT NULL,
+    PRIMARY KEY (logId),
+    FOREIGN KEY (studentId) REFERENCES STUDENTS(studentId) ON DELETE CASCADE,
+    FOREIGN KEY (oldAdvisorId) REFERENCES ACADEMIC_ADVISORS(advisorId),
+    FOREIGN KEY (newAdvisorId) REFERENCES ACADEMIC_ADVISORS(advisorId),
+    FOREIGN KEY (reassignedBy) REFERENCES USERS(userId)
 );

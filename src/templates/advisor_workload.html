@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advisor Workload &amp; Reassignment (FR-28)</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <style>
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    .nav { display: flex; gap: 14px; align-items: center; background: #1e293b; color: #fff; padding: 12px 20px; }
+    .nav a { color: #cbd5e1; text-decoration: none; font-weight: 600; }
+    .nav a:hover { color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+    .rec { background: #ecfdf5; border: 1px solid #10b981; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .alert-ok { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .alert-err { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    input, select { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; background: #2563eb; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <strong>Academic Planner</strong>
+    <a href="/admin">Admin</a>
+    <a href="/analytics">Analytics</a>
+    <a href="/exceptions">Exceptions (FR-27)</a>
+    <a href="/admin/advisors/workload">Advisor Workload (FR-28)</a>
+    <span style="margin-left:auto;">{{ user_name }} ({{ role }})</span>
+    <a href="/logout">Logout</a>
+  </div>
+
+  <div class="wrap">
+    <h1>Advisor Workload &amp; Student Reassignment (FR-28)</h1>
+    {% if message %}<div class="alert-ok">{{ message }}</div>{% endif %}
+    {% if error %}<div class="alert-err">{{ error }}</div>{% endif %}
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h2>Advisor Load Distribution</h2>
+        <div>
+          Strategy:
+          <a href="/admin/advisors/workload?strategy=weighted"><strong>Weighted</strong></a> |
+          <a href="/admin/advisors/workload?strategy=count"><strong>Student Count</strong></a>
+          (Active: <code>{{ strategy_name }}</code>)
+        </div>
+      </div>
+
+      {% if recommended %}
+      <div class="rec">
+        <strong>Recommended Next Advisor (Lowest Load):</strong>
+        {{ recommended.advisorName }} ({{ recommended.advisorId }}) — Score: <strong>{{ recommended.workload_score }}</strong>
+      </div>
+      {% endif %}
+
+      <table>
+        <thead>
+          <tr>
+            <th>Advisor</th>
+            <th>Department</th>
+            <th>Assigned Students</th>
+            <th>Pending Schedules</th>
+            <th>Pending Exceptions</th>
+            <th>Workload Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in advisors %}
+          <tr>
+            <td><strong>{{ a.advisorName }}</strong> ({{ a.advisorId }})</td>
+            <td>{{ a.department }}</td>
+            <td>{{ a.student_count }}</td>
+            <td>{{ a.pending_schedules }}</td>
+            <td>{{ a.pending_exceptions }}</td>
+            <td><strong>{{ a.workload_score }}</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if role == 'SystemAdmin' %}
+    <div class="card">
+      <h2>Reassign Student to Another Advisor</h2>
+      <form method="POST" action="/admin/advisors/reassign">
+        <div class="form-grid">
+          <div>
+            <label>Student</label>
+            <select name="student_id" required>
+              {% for s in students %}
+                <option value="{{ s.studentId }}">{{ s.studentId }} - {{ s.studentName }} (Current: {{ s.advisorName }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Target Advisor</label>
+            <select name="new_advisor_id" required>
+              {% for a in advisors %}
+                <option value="{{ a.advisorId }}">{{ a.advisorId }} - {{ a.advisorName }} (Score: {{ a.workload_score }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Reason</label>
+            <input type="text" name="reason" placeholder="e.g. Load balancing" required />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <button type="submit">Reassign Student</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Recent Reassignment History</h2>
+      {% if not history %}
+        <p>No reassignments recorded yet.</p>
+      {% else %}
+      <table>
+        <thead>
+          <tr><th>Log ID</th><th>Student</th><th>From</th><th>To</th><th>Reason</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td>{{ h.logId }}</td>
+            <td>{{ h.studentName }} ({{ h.studentId }})</td>
+            <td>{{ h.oldAdvisorName }}</td>
+            <td>{{ h.newAdvisorName }}</td>
+            <td>{{ h.reason }}</td>
+            <td>{{ h.reassignedAt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>
