@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>In-App Notifications &amp; Deadline Alerts (FR-29)</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
+        .topbar { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .topbar a { color: #cbd5e1; text-decoration: none; margin-left: 14px; font-size: 14px; }
+        .topbar a:hover { color: #fff; }
+        .container { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .card .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
+        .card .value { font-size: 26px; font-weight: bold; margin-top: 6px; color: #0f172a; }
+        .card.warn .value { color: #d97706; }
+        .card.unread .value { color: #2563eb; }
+        .feedback { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
+        .panel { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 18px; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+        .toolbar form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        select, input[type="text"], textarea { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+        .btn { padding: 8px 14px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-primary { background: #2563eb; color: #fff; }
+        .btn-secondary { background: #e2e8f0; color: #1e293b; }
+        .btn-success { background: #059669; color: #fff; }
+        .notif-list { display: flex; flex-direction: column; gap: 12px; }
+        .notif-item { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #cbd5e1; display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+        .notif-item.unread { border-left-color: #2563eb; background: #eff6ff; }
+        .notif-item.deadline.unread { border-left-color: #d97706; background: #fffbeb; }
+        .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; display: inline-block; background: #e2e8f0; color: #334155; margin-right: 6px; }
+        .badge-deadline { background: #fef3c7; color: #92400e; }
+        .badge-exception { background: #ede9fe; color: #5b21b6; }
+        .badge-schedule { background: #dcfce7; color: #166534; }
+        .badge-advisor { background: #dbeafe; color: #1e40af; }
+        .badge-waitlist { background: #ffedd5; color: #9a3412; }
+        .meta { font-size: 12px; color: #64748b; margin-top: 6px; }
+        .broadcast-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+        .empty { text-align: center; padding: 30px; color: #64748b; background: #fff; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div><strong>In-App Notifications &amp; Deadline Alerts</strong> (FR-29)</div>
+        <div>
+            <span>{{ user_name or 'User' }} ({{ role }})</span>
+            <a href="/catalog">Catalog</a>
+            <a href="/exceptions">Exceptions</a>
+            {% if role == 'SystemAdmin' %}
+            <a href="/admin">Admin</a>
+            <a href="/admin/audit-logs">Audit Log</a>
+            {% endif %}
+            <a href="/logout">Logout</a>
+        </div>
+    </div>
+
+    <div class="container">
+        {% if feedback %}
+        <div class="feedback">{{ feedback }}</div>
+        {% endif %}
+
+        <div class="cards">
+            <div class="card">
+                <div class="label">Total Notifications</div>
+                <div class="value">{{ summary.total }}</div>
+            </div>
+            <div class="card unread">
+                <div class="label">Unread</div>
+                <div class="value">{{ summary.unread }}</div>
+            </div>
+            <div class="card warn">
+                <div class="label">Unread Deadline Alerts</div>
+                <div class="value">{{ summary.unread_deadlines }}</div>
+            </div>
+        </div>
+
+        <div class="panel toolbar">
+            <form method="get" action="/notifications">
+                <select name="category">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                </select>
+                <label style="font-size: 13px;">
+                    <input type="checkbox" name="unread" value="1" {% if filters.unread_only %}checked{% endif %}>
+                    Unread only
+                </label>
+                <button class="btn btn-primary" type="submit">Filter</button>
+                <a class="btn btn-secondary" href="/notifications">Reset</a>
+            </form>
+
+            <form method="post" action="/notifications/read-all">
+                <button class="btn btn-success" type="submit">Mark All as Read</button>
+            </form>
+        </div>
+
+        {% if can_broadcast %}
+        <div class="panel">
+            <h3 style="margin-top: 0;">Send Deadline / System Alert</h3>
+            <form method="post" action="/notifications/broadcast">
+                <div class="broadcast-grid">
+                    <select name="target_role">
+                        <option value="Student">All Students</option>
+                        <option value="AcademicAdvisor">All Academic Advisors</option>
+                        <option value="ALL">All Users</option>
+                    </select>
+                    <select name="category">
+                        <option value="Deadline">Deadline</option>
+                        <option value="System">System</option>
+                        <option value="Schedule">Schedule</option>
+                    </select>
+                    <input type="text" name="title" placeholder="Alert title..." required maxlength="120">
+                </div>
+                <textarea name="message" rows="2" style="width: 100%; box-sizing: border-box; margin-bottom: 10px;" placeholder="Write deadline details or announcement..." required></textarea>
+                <button class="btn btn-primary" type="submit">Broadcast Alert</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="notif-list">
+            {% for item in notifications %}
+            <div class="notif-item {% if not item.isRead %}unread{% endif %} {{ item.category|lower }}">
+                <div>
+                    <div>
+                        <span class="badge badge-{{ item.category|lower }}">{{ item.category }}</span>
+                        <strong>{{ item.title }}</strong>
+                        {% if not item.isRead %}
+                        <span class="badge" style="background:#2563eb;color:#fff;">NEW</span>
+                        {% endif %}
+                    </div>
+                    <p style="margin: 8px 0 0 0; font-size: 14px;">{{ item.message }}</p>
+                    <div class="meta">Created: {{ item.createdAt }} UTC{% if item.readAt %} &middot; Read: {{ item.readAt }} UTC{% endif %}</div>
+                </div>
+                {% if not item.isRead %}
+                <form method="post" action="/notifications/{{ item.notificationId }}/read">
+                    <button class="btn btn-secondary" type="submit">Mark Read</button>
+                </form>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="empty">No notifications found.</div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

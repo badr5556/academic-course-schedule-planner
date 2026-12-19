@@ -19,6 +19,11 @@ from src.controllers.advisor_controller import advisor_bp
 from src.controllers.admin_controller import admin_bp
 from src.controllers.analytics_controller import analytics_bp
 from src.controllers.workflow_blueprint import workflow_bp
+from src.controllers.audit_blueprint import audit_bp, register_audit_hooks
+from src.controllers.notifications_blueprint import (
+    notifications_bp,
+    register_notification_hooks,
+)
 
 
 def login_required(view_func):
@@ -60,6 +65,8 @@ def create_app():
         advisor_bp,
         analytics_bp,
         workflow_bp,
+        audit_bp,
+        notifications_bp,
     ):
         app.register_blueprint(bp)
 
@@ -86,6 +93,10 @@ def create_app():
         endpoint="admin_home",
         view_func=app.view_functions["admin.admin_home"],
     )
+
+    # Request hooks for Admin Audit Log (FR-26) & In-App Notifications (FR-29)
+    register_audit_hooks(app)
+    register_notification_hooks(app)
 
     return app
 
