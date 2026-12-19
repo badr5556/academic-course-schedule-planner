@@ -16,6 +16,7 @@ from src.controllers.schedule_controller import schedule_bp
 from src.controllers.gpa_controller import gpa_bp
 from src.controllers.advisor_controller import advisor_bp
 from src.controllers.admin_controller import register_admin_routes
+from src.controllers.analytics_controller import analytics_bp
 
 
 def login_required(view_func):
@@ -64,6 +65,7 @@ def create_app():
     app.register_blueprint(schedule_bp)
     app.register_blueprint(gpa_bp)
     app.register_blueprint(advisor_bp)
+    app.register_blueprint(analytics_bp)
 
     @app.route("/")
     def index():
